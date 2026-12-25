@@ -5,6 +5,7 @@ import {
   CalendarClock,
   Download,
   FileSpreadsheet,
+  FileText,
   Filter,
   FolderKanban,
   Plus,
@@ -220,29 +221,50 @@ function ContractsAppPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[var(--canvas)]">
-      {/* 沉浸式顶栏：对齐胶囊中线，无手动语言切换按钮 */}
-      <header className="ct-app-header border-b border-[var(--separator)] bg-[var(--block)]">
+      {/* 沉浸式顶栏：对齐统一 4 插件视觉规范 */}
+      <header
+        className="flex shrink-0 items-center gap-3 border-b border-border bg-[var(--block)]"
+        style={{
+          paddingTop: 'var(--capsule-top, 12px)',
+          paddingBottom: '10px',
+          paddingLeft: '16px',
+          paddingRight: 'var(--capsule-inset, 16px)',
+          minHeight: 'calc(var(--capsule-top, 12px) + var(--capsule-height, 30px) + 10px)',
+        }}
+      >
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <h1 className="truncate text-base font-semibold text-[var(--text)] md:text-lg">
-            {t('appTitle')}
-          </h1>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <FileText className="h-4 w-4" />
+            </span>
+            <h1 className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+              {t('appTitle')}
+            </h1>
+          </div>
 
-          {/* 桌面端一级 Tab 分段 */}
-          <nav className="hidden items-center gap-1 rounded-lg bg-[var(--fill)] p-0.5 md:flex">
+          {/* 桌面端统一分段胶囊轨 */}
+          <nav className="hidden items-center gap-0.5 rounded-xl border border-border/40 bg-muted/80 p-0.5 md:inline-flex">
             {tabs.map((item) => {
               const active = tab === item.id
+              const badgeCount =
+                item.id === 'plans' ? kpi.overduePlanCount : 0
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                  className={`inline-flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] transition-all duration-150 ${
                     active
-                      ? 'bg-[var(--segment)] text-[var(--text)] shadow-[var(--segment-shadow)]'
-                      : 'text-[var(--text-2)] hover:text-[var(--text)]'
+                      ? 'bg-background font-semibold text-foreground shadow-xs'
+                      : 'font-medium text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {badgeCount > 0 && (
+                    <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--danger-soft)] px-1 text-[11px] font-semibold leading-none tabular-nums text-[var(--danger-text)]">
+                      {badgeCount}
+                    </span>
+                  )}
                 </button>
               )
             })}
@@ -255,7 +277,7 @@ function ContractsAppPage() {
             setEditingContract(null)
             setFormOpen(true)
           }}
-          className="ct-capsule-btn inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--brand)] px-2.5 text-xs font-medium text-white ct-hover-primary md:px-3"
+          className="inline-flex h-[var(--capsule-height,30px)] shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition ct-hover-primary md:h-8"
         >
           <Plus className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">{t('newContract')}</span>
@@ -263,25 +285,33 @@ function ContractsAppPage() {
         </button>
       </header>
 
-      {/* 窄屏一级 Tab 切换栏 */}
-      <div className="flex items-center gap-1 border-b border-[var(--separator)] bg-[var(--block)] px-4 py-1.5 md:hidden">
-        {tabs.map((item) => {
-          const active = tab === item.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-medium transition ${
-                active
-                  ? 'bg-[var(--primary-soft)] text-[var(--primary-text)]'
-                  : 'text-[var(--text-2)]'
-              }`}
-            >
-              {item.label}
-            </button>
-          )
-        })}
+      {/* 窄屏一级 Tab 紧凑横排分段栏 */}
+      <div className="border-b border-border bg-[var(--block)] px-4 py-1.5 md:hidden">
+        <div className="flex items-center gap-0.5 rounded-xl border border-border/40 bg-muted/80 p-0.5">
+          {tabs.map((item) => {
+            const active = tab === item.id
+            const badgeCount = item.id === 'plans' ? kpi.overduePlanCount : 0
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`inline-flex h-[28px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] transition-all duration-150 ${
+                  active
+                    ? 'bg-background font-semibold text-foreground shadow-xs'
+                    : 'font-medium text-muted-foreground'
+                }`}
+              >
+                <span className="truncate">{item.label}</span>
+                {badgeCount > 0 && (
+                  <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--danger-soft)] px-1 text-[11px] font-semibold leading-none tabular-nums text-[var(--danger-text)]">
+                    {badgeCount}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* 主滚动容器 */}

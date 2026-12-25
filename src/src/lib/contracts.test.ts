@@ -15,6 +15,8 @@ import {
 } from '#/lib/dootask-server'
 import {
   handleCreateContract,
+  handleDownloadByToken,
+  handleExportContracts,
   handleGetContract,
   handleListContracts,
   handleUpdateContract,
@@ -22,11 +24,13 @@ import {
 import { runAlertScan } from '#/lib/notifications'
 import {
   buildContractsCsv,
+  buildContractsXlsx,
   countUserAlertBadge,
   createContract,
   createPaymentPlan,
   getContractById,
   listContractsForUser,
+  listContractsWithPlansForExport,
   listPaymentPlansForUser,
   renewContract,
   updatePaymentPlan,
@@ -399,5 +403,60 @@ describe('contracts domain, repo, permissions, renewal & alerts', () => {
       }),
     )
     expect(badRes.status).toBe(400)
+  })
+
+  it('exports real Excel (.xlsx) workbook with PK zip header and two sheets via signed download', async () => {
+    resetDbForTesting({ seed: true })
+    const items = listContractsWithPlansForExport(ADMIN)
+    const buf = await buildContractsXlsx(items)
+
+    // 验证 PK Zip 二进制头 (0x50 0x4b)
+    expect(buf.length).toBeGreaterThan(100)
+    expect(buf[0]).toBe(0x50)
+    expect(buf[1]).toBe(0x4b)
+
+    // 验证可被 XLSX.read 解析出「合同台账」与「收付款计划」两个工作表
+    const mod = (await import('xlsx')) as unknown as Record<string, unknown>
+    const XLSX = (mod.default ?? mod) as typeof import('xlsx')
+    const wb = XLSX.read(buf, { type: 'buffer' })
+    expect(wb.SheetNames).toEqual(['合同台账', '收付款计划'])
+
+    const contractRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+      wb.Sheets['合同台账'],
+    )
+    const planRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+      wb.Sheets['收付款计划'],
+    )
+    expect(contractRows.length).toBe(5)
+    expect(planRows.length).toBeGreaterThanOrEqual(8)
+
+    // 验证 HTTP 默认导出接口返回 .xlsx 短链，且下载接口返回标准 Excel Content-Type
+    const exportRes = await handleExportContracts(
+      new Request('http://localhost/apps/contracts/api/contracts/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      }),
+    )
+    expect(exportRes.status).toBe(200)
+    const meta = (await exportRes.json()) as {
+      url: string
+      filename: string
+      format: string
+      count: number
+    }
+    expect(meta.format).toBe('xlsx')
+    expect(meta.filename).toMatch(/^contracts-\d{4}-\d{2}-\d{2}\.xlsx$/)
+    expect(meta.count).toBe(5)
+
+    const token = meta.url.split('/').pop()!
+    const dlRes = await handleDownloadByToken(token)
+    expect(dlRes.status).toBe(200)
+    expect(dlRes.headers.get('Content-Type')).toBe(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    const dlBuf = Buffer.from(await dlRes.arrayBuffer())
+    expect(dlBuf[0]).toBe(0x50)
+    expect(dlBuf[1]).toBe(0x4b)
   })
 })

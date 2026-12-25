@@ -10,6 +10,7 @@ import { useBackLayer } from '#/lib/back-intercept'
 import { todayIsoDate } from '#/lib/domain'
 import { pickDooTaskUsers, showToast } from '#/lib/dootask'
 import { useLocale } from '#/lib/i18n'
+import { useAnimatedPresence } from '#/lib/use-animated-presence'
 import type {
   AuthUser,
   Contract,
@@ -100,6 +101,7 @@ export function ContractFormModal({
   onSaved,
 }: ContractFormModalProps) {
   const { t } = useLocale()
+  const { rendered, state: animState } = useAnimatedPresence(open, 180)
   useBackLayer(open, onClose)
 
   const isEdit = Boolean(contract)
@@ -181,7 +183,7 @@ export function ContractFormModal({
     }
   }, [open, isEdit, form, draftKey])
 
-  if (!open) return null
+  if (!rendered) return null
 
   function patchForm<K extends keyof DraftState>(key: K, val: DraftState[K]) {
     setForm((prev) => ({ ...prev, [key]: val }))
@@ -303,7 +305,8 @@ export function ContractFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--mask)] p-3 sm:p-4"
+      data-state={animState}
+      className="ct-backdrop fixed inset-0 z-50 flex items-center justify-center bg-[var(--mask)] p-3 sm:p-4"
       style={{
         paddingTop: 'calc(var(--overlay-top) + 12px)',
         paddingBottom: 'calc(var(--safe-bottom) + 12px)',
@@ -312,9 +315,9 @@ export function ContractFormModal({
     >
       <div
         role="dialog"
-        data-state="open"
+        data-state={animState}
         aria-modal="true"
-        className="flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[var(--block)] shadow-[var(--overlay-shadow)]"
+        className="ct-modal-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[var(--block)] shadow-[var(--overlay-shadow)]"
         style={{
           maxHeight:
             'calc(100dvh - 2rem - var(--overlay-top) - var(--safe-bottom))',

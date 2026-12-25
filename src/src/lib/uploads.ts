@@ -159,9 +159,10 @@ export function readUploadedFileBuffer(record: StoredFileRow): Buffer | null {
 }
 
 interface DownloadTokenEntry {
-  kind: 'file' | 'csv'
+  kind: 'file' | 'csv' | 'xlsx'
   fileId?: string
   csvContent?: string
+  xlsxBuffer?: Buffer
   filename?: string
   expiresAt: number
 }
@@ -205,6 +206,23 @@ export function createShortCsvDownloadToken(
   store.set(token, {
     kind: 'csv',
     csvContent,
+    filename,
+    expiresAt: Date.now() + ttlMs,
+  })
+  return token
+}
+
+export function createShortXlsxDownloadToken(
+  xlsxBuffer: Buffer,
+  filename: string,
+  ttlMs = 60_000,
+): string {
+  const store = tokenStore()
+  sweepExpired(store)
+  const token = crypto.randomBytes(18).toString('base64url')
+  store.set(token, {
+    kind: 'xlsx',
+    xlsxBuffer,
     filename,
     expiresAt: Date.now() + ttlMs,
   })

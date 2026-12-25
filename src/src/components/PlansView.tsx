@@ -39,6 +39,9 @@ export function PlansView({
   const [recording, setRecording] = useState<PaymentPlanWithContract | null>(
     null,
   )
+  const [activePlan, setActivePlan] = useState<PaymentPlanWithContract | null>(
+    null,
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -211,7 +214,10 @@ export function PlansView({
                         {canEdit && p.status !== 'paid' ? (
                           <button
                             type="button"
-                            onClick={() => setRecording(p)}
+                            onClick={() => {
+                              setActivePlan(p)
+                              setRecording(p)
+                            }}
                             className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-medium text-white ct-hover-primary"
                           >
                             <CheckCircle2 className="h-3 w-3" />
@@ -288,6 +294,7 @@ export function PlansView({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation()
+                          setActivePlan(p)
                           setRecording(p)
                         }}
                         className="rounded-lg bg-[var(--brand)] px-3 py-1 text-xs font-medium text-white"
@@ -303,12 +310,12 @@ export function PlansView({
         </>
       )}
 
-      {recording && (
+      {activePlan && (
         <PlanFormModal
           open={Boolean(recording)}
           mode="record_payment"
-          contractId={recording.contractId}
-          plan={recording}
+          contractId={activePlan.contractId}
+          plan={activePlan}
           onClose={() => setRecording(null)}
           onSaved={() => {
             setRecording(null)

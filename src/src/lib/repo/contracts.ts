@@ -218,6 +218,25 @@ export function listContractsForUser(
   user: AuthUser,
   query: ListContractsQuery = {},
 ): { items: Array<Contract>; kpi: DashboardKpi; total: number } {
+  const { filtered, kpi } = filterContractsForUser(user, query)
+  return {
+    items: filtered.map(({ plans: _plans, ...rest }) => rest),
+    kpi,
+    total: filtered.length,
+  }
+}
+
+export function listContractsWithPlansForExport(
+  user: AuthUser,
+  query: ListContractsQuery = {},
+): Array<Contract> {
+  return filterContractsForUser(user, query).filtered
+}
+
+function filterContractsForUser(
+  user: AuthUser,
+  query: ListContractsQuery = {},
+): { filtered: Array<Contract>; kpi: DashboardKpi } {
   const today = query.today ?? todayIsoDate()
   const allVisible = listAllContractsRaw(today).filter((c) =>
     canViewContract(user, c),
@@ -264,11 +283,7 @@ export function listContractsForUser(
     return true
   })
 
-  return {
-    items: filtered.map(({ plans: _plans, ...rest }) => rest),
-    kpi,
-    total: filtered.length,
-  }
+  return { filtered, kpi }
 }
 
 export function getContractById(
@@ -997,4 +1012,165 @@ export function buildContractsCsv(contracts: Array<Contract>): string {
   }
 
   return `\uFEFF${lines.join('\r\n')}`
+}
+
+function displayWidth(value: unknown): number {
+  const str = String(value ?? '')
+  let w = 0
+  for (const ch of str) {
+    w += ch.charCodeAt(0) > 255 ? 2 : 1
+  }
+  return w
+}
+
+function autoCols(aoa: Array<Array<unknown>>): Array<{ wch: number }> {
+  const colCount = aoa[0]?.length ?? 0
+  return Array.from({ length: colCount }, (_, colIdx) => {
+    let maxW = 0
+    for (const row of aoa) {
+      const w = displayWidth(row[colIdx])
+      if (w > maxW) maxW = w
+    }
+    return { wch: Math.min(48, Math.max(10, maxW + 3)) }
+  })
+}
+
+/**
+ * 使用 SheetJS（xlsx）生成真正的 .xlsx 二进制工作簿：
+ * - 工作表 1「合同台账」
+ * - 工作表 2「收付款计划」
+ */
+export async function buildContractsXlsx(
+  contracts: Array<Contract>,
+): Promise<Buffer> {
+  const dirLabel: Record<ContractDirection, string> = {
+    receivable: '收款合同',
+    payable: '付款合同',
+    framework: '无金额协议',
+  }
+  const catLabel: Record<ContractCategory, string> = {
+    sales: '销售交付',
+    maintenance: '年度运维',
+    cloud_saas: '云与软件订阅',
+    procurement: '采购外包',
+    lease_admin: '房租行政',
+    nda: 'NDA 协议',
+  }
+  const stLabel: Record<ContractStatus, string> = {
+    draft: '草稿',
+    active: '履约中',
+    completed: '已完成',
+    terminated: '已终止',
+  }
+  const planStLabel: Record<PaymentPlanEffectiveStatus, string> = {
+    pending: '待收付',
+    paid: '已完成',
+    overdue: '已逾期',
+  }
+  const invLabel: Record<InvoiceStatus, string> = {
+    unbilled: '未开票',
+    billed: '已开票',
+    not_required: '无需开票',
+  }
+
+  const contractAoa: Array<Array<string | number>> = [
+    [
+      '合同编号',
+      '合同名称',
+      '方向',
+      '分类',
+      '相对方',
+      '签约主体',
+      '币种',
+      '含税总额',
+      '已收付金额',
+      '待收付金额',
+      '履约进度',
+      '签订日',
+      '生效日',
+      '到期日',
+      '状态',
+      '自动续约',
+      '负责人',
+      '关联项目',
+    ],
+  ]
+
+  const planAoa: Array<Array<string | number>> = [
+    [
+      '合同编号',
+      '合同名称',
+      '期数/说明',
+      '方向',
+      '计划金额',
+      '实收付金额',
+      '计划日期',
+      '实收付日期',
+      '状态',
+      '开票状态',
+      '发票/回单号',
+    ],
+  ]
+
+  for (const c of contracts) {
+    const derivedStatus =
+      c.status === 'active' && (c.metrics.hasOverduePlan || c.metrics.isExpired)
+        ? '已逾期'
+        : c.status === 'active' && c.metrics.isExpiringSoon
+          ? '即将到期'
+          : stLabel[c.status]
+
+    contractAoa.push([
+      c.contractNo,
+      c.title,
+      dirLabel[c.direction],
+      catLabel[c.category],
+      c.counterpartyName,
+      c.ourEntity,
+      c.currency,
+      c.totalAmount,
+      c.metrics.paidAmount,
+      c.metrics.unpaidAmount,
+      `${c.metrics.progressPercent}%`,
+      c.signDate,
+      c.startDate,
+      c.endDate ?? '长期有效',
+      derivedStatus,
+      c.autoRenew ? '是' : '否',
+      c.ownerName,
+      c.projectName,
+    ])
+
+    for (const p of c.plans ?? []) {
+      planAoa.push([
+        c.contractNo,
+        c.title,
+        p.stageName,
+        dirLabel[c.direction],
+        p.plannedAmount,
+        p.actualAmount !== null ? p.actualAmount : '',
+        p.plannedDate,
+        p.actualDate ?? '',
+        planStLabel[p.effectiveStatus],
+        invLabel[p.invoiceStatus],
+        p.invoiceNo,
+      ])
+    }
+  }
+
+  const mod = (await import('xlsx')) as unknown as Record<string, unknown>
+  const XLSX = (mod.default ?? mod) as typeof import('xlsx')
+
+  const wb = XLSX.utils.book_new()
+
+  const wsContracts = XLSX.utils.aoa_to_sheet(contractAoa)
+  wsContracts['!cols'] = autoCols(contractAoa)
+  XLSX.utils.book_append_sheet(wb, wsContracts, '合同台账')
+
+  const wsPlans = XLSX.utils.aoa_to_sheet(planAoa)
+  wsPlans['!cols'] = autoCols(planAoa)
+  XLSX.utils.book_append_sheet(wb, wsPlans, '收付款计划')
+
+  const out = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer
+  return Buffer.from(out)
 }

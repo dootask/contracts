@@ -42,6 +42,7 @@ import {
 } from '#/lib/dootask'
 import { holdDrawerCapsule } from '#/lib/host-layout'
 import { useLocale } from '#/lib/i18n'
+import { useAnimatedPresence } from '#/lib/use-animated-presence'
 import type { AuthUser, Contract, PaymentPlan, UploadedFileRef } from '#/lib/types'
 
 interface ContractDetailDrawerProps {
@@ -63,6 +64,7 @@ export function ContractDetailDrawer({
 }: ContractDetailDrawerProps) {
   const { t } = useLocale()
   const open = Boolean(contractId)
+  const { rendered, state: animState } = useAnimatedPresence(open, 200)
   useBackLayer(open, onClose)
 
   const [contract, setContract] = useState<Contract | null>(null)
@@ -80,10 +82,7 @@ export function ContractDetailDrawer({
   }, [open])
 
   useEffect(() => {
-    if (!contractId) {
-      setContract(null)
-      return
-    }
+    if (!contractId) return
     let cancelled = false
     setLoading(true)
     void fetchContractDetail(contractId)
@@ -104,7 +103,7 @@ export function ContractDetailDrawer({
     }
   }, [contractId, onClose])
 
-  if (!open) return null
+  if (!rendered) return null
 
   const canEdit = Boolean(
     currentUser &&
@@ -288,14 +287,15 @@ export function ContractDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-[var(--mask)]"
+      data-state={animState}
+      className="ct-backdrop fixed inset-0 z-40 flex justify-end bg-[var(--mask)]"
       onClick={onClose}
     >
       <div
         role="dialog"
-        data-state="open"
+        data-state={animState}
         aria-modal="true"
-        className="flex h-full w-full flex-col bg-[var(--canvas)] shadow-[var(--drawer-shadow)] md:max-w-2xl"
+        className="ct-drawer-panel flex h-full w-full flex-col bg-[var(--canvas)] shadow-[var(--drawer-shadow)] md:max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 抽屉顶栏：左侧关闭按钮，右侧避让胶囊 */}

@@ -5,6 +5,7 @@ import { useBackLayer } from '#/lib/back-intercept'
 import { todayIsoDate } from '#/lib/domain'
 import { showToast } from '#/lib/dootask'
 import { useLocale } from '#/lib/i18n'
+import { useAnimatedPresence } from '#/lib/use-animated-presence'
 import type {
   Contract,
   InvoiceStatus,
@@ -30,6 +31,7 @@ export function PlanFormModal({
   onSaved,
 }: PlanFormModalProps) {
   const { t } = useLocale()
+  const { rendered, state: animState } = useAnimatedPresence(open, 180)
   useBackLayer(open, onClose)
 
   const [stageName, setStageName] = useState('')
@@ -82,7 +84,7 @@ export function PlanFormModal({
     }
   }, [open, mode, plan])
 
-  if (!open) return null
+  if (!rendered) return null
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -159,7 +161,8 @@ export function PlanFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--mask)] p-4"
+      data-state={animState}
+      className="ct-backdrop fixed inset-0 z-50 flex items-center justify-center bg-[var(--mask)] p-4"
       style={{
         paddingTop: 'calc(var(--overlay-top) + 12px)',
         paddingBottom: 'calc(var(--safe-bottom) + 12px)',
@@ -168,9 +171,9 @@ export function PlanFormModal({
     >
       <div
         role="dialog"
-        data-state="open"
+        data-state={animState}
         aria-modal="true"
-        className="flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-[var(--block)] shadow-[var(--overlay-shadow)]"
+        className="ct-modal-panel flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-[var(--block)] shadow-[var(--overlay-shadow)]"
         style={{
           maxHeight:
             'calc(100dvh - 2rem - var(--overlay-top) - var(--safe-bottom))',

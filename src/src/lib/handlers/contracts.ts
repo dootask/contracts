@@ -22,6 +22,7 @@ import {
 } from '#/lib/notifications'
 import {
   buildContractsCsv,
+  buildContractsXlsx,
   createContract,
   createPaymentPlan,
   deleteContract,
@@ -29,6 +30,7 @@ import {
   getContractById,
   getPaymentPlanById,
   listContractsForUser,
+  listContractsWithPlansForExport,
   listPaymentPlansForUser,
   renewContract,
   updateContract,
@@ -44,6 +46,7 @@ import {
 import {
   createShortCsvDownloadToken,
   createShortFileDownloadToken,
+  createShortXlsxDownloadToken,
   getUploadedFileRecord,
   readUploadedFileBuffer,
   resolveShortDownloadToken,
@@ -373,23 +376,44 @@ export async function handleExportContracts(
   const user = await requireUser(request)
   if (user instanceof Response) return user
 
+  const url = new URL(request.url)
   const body =
     (await readJson<{
       direction?: ContractDirection | 'all'
       status?: ContractFilterStatus
       category?: ContractCategory | 'all'
       keyword?: string
+      format?: 'xlsx' | 'csv'
     }>(request)) ?? {}
 
-  const { items } = listContractsForUser(user, body)
-  const csv = buildContractsCsv(items)
+  const format =
+    url.searchParams.get('format') === 'csv' || body.format === 'csv'
+      ? 'csv'
+      : 'xlsx'
+
+  const items = listContractsWithPlansForExport(user, body)
   const dateStr = new Date().toISOString().slice(0, 10)
-  const filename = `contracts-${dateStr}.csv`
-  const dlToken = createShortCsvDownloadToken(csv, filename)
+
+  if (format === 'csv') {
+    const csv = buildContractsCsv(items)
+    const filename = `contracts-${dateStr}.csv`
+    const dlToken = createShortCsvDownloadToken(csv, filename)
+    return Response.json({
+      url: `/apps/contracts/api/downloads/${dlToken}`,
+      filename,
+      count: items.length,
+      format: 'csv',
+    })
+  }
+
+  const xlsxBuffer = await buildContractsXlsx(items)
+  const filename = `contracts-${dateStr}.xlsx`
+  const dlToken = createShortXlsxDownloadToken(xlsxBuffer, filename)
   return Response.json({
     url: `/apps/contracts/api/downloads/${dlToken}`,
     filename,
     count: items.length,
+    format: 'xlsx',
   })
 }
 
@@ -611,6 +635,19 @@ export async function handleSignDownload(request: Request): Promise<Response> {
 export async function handleDownloadByToken(token: string): Promise<Response> {
   const entry = resolveShortDownloadToken(token)
   if (!entry) return notFound('下载链接已过期或无效')
+
+  if (entry.kind === 'xlsx') {
+    const filename = entry.filename || 'contracts.xlsx'
+    return new Response(new Uint8Array(entry.xlsxBuffer ?? Buffer.alloc(0)), {
+      status: 200,
+      headers: {
+        'Content-Type':
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`,
+        'X-Content-Type-Options': 'nosniff',
+      },
+    })
+  }
 
   if (entry.kind === 'csv') {
     const filename = entry.filename || 'contracts.csv'
