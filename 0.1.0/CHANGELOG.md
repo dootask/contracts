@@ -1,9 +1,7 @@
-# Changelog
+## Added
 
-## 0.1.0
-
-- Initial release of Contracts & Billing (`contracts`) plugin for DooTask.
-- Dual receivable/payable/framework contract ledger with interactive KPI filtering and CSV export.
-- Multi-stage payment schedules with actual payment recording, invoice tracking, and progress calculation.
-- Authenticated contract & voucher attachment management, DooTask project linking, and one-click task triggers.
-- Automated Nitro scheduled expiry (30/15/7d) & overdue bot alerts with deduplication and menu badge sync.
+- Initial release of the Contracts & Payment Ledger plugin supporting receivable, payable, and framework contract ledgers with interactive KPI filter cards.
+- Comprehensive contract profiles with secure scan attachment uploads, DooTask project binding, one-click contract renewal, and pre-filled DooTask follow-up/renewal task creation.
+- Multi-stage payment and receivable milestone tracking with invoice status, receipt records, company-wide schedule overview, and automatic progress recalculation.
+- Automated bot alerts for upcoming expirations (30/15/7-day tiers) and overdue milestones with deduplication, deep-link cards, and menu badge counters.
+- True Excel (`.xlsx`) dual-sheet ledger export (`Contracts` + `Payment Plans`), unified borderless immersive header, and smooth drawer/modal transitions.

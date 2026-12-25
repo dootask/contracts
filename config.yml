@@ -2,7 +2,7 @@ name:
   en: Contracts & Billing
   zh: 合同台账与回款续签
 description:
-  en: Enterprise contract ledger with receivable/payable milestones, expiry & overdue bot alerts, DooTask project linking, task triggers, and CSV export.
+  en: Enterprise contract ledger with receivable/payable milestones, expiry & overdue bot alerts, DooTask project linking, task triggers, and Excel (.xlsx) export.
   zh: 企业级合同台账与回款续签中心，支持收款/付款双台账、分期收付款计划与开票核销、到期续签与逾期回款机器人预警、关联 DooTask 项目及一键发起催款/续签任务。
 author: kuaifan
 website: https://www.dootask.com/
