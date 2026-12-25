@@ -1,0 +1,714 @@
+import { useEffect, useState } from 'react'
+import { Paperclip, Trash2, Upload, Users, X } from 'lucide-react'
+import {
+  createContractApi,
+  fetchDooTaskProjects,
+  updateContractApi,
+  uploadContractFile,
+} from '#/lib/api'
+import { useBackLayer } from '#/lib/back-intercept'
+import { todayIsoDate } from '#/lib/domain'
+import { pickDooTaskUsers, showToast } from '#/lib/dootask'
+import { useLocale } from '#/lib/i18n'
+import type {
+  AuthUser,
+  Contract,
+  ContractCategory,
+  ContractDirection,
+  ContractStatus,
+  CurrencyCode,
+  DooTaskProjectLite,
+  UploadedFileRef,
+  UserLite,
+} from '#/lib/types'
+
+interface ContractFormModalProps {
+  open: boolean
+  contract?: Contract | null
+  currentUser: AuthUser | null
+  defaultRemindDays?: number
+  onClose: () => void
+  onSaved: (contract: Contract) => void
+}
+
+interface DraftState {
+  contractNo: string
+  title: string
+  direction: ContractDirection
+  category: ContractCategory
+  status: ContractStatus
+  counterpartyName: string
+  counterpartyContact: string
+  ourEntity: string
+  currency: CurrencyCode
+  totalAmount: string
+  signDate: string
+  startDate: string
+  endDate: string
+  autoRenew: boolean
+  remindDaysBefore: string
+  owner: UserLite | null
+  ccUsers: Array<UserLite>
+  projectId: string
+  projectName: string
+  notes: string
+  attachments: Array<UploadedFileRef>
+}
+
+function emptyDraft(
+  currentUser: AuthUser | null,
+  defaultRemindDays: number,
+): DraftState {
+  const today = todayIsoDate()
+  return {
+    contractNo: '',
+    title: '',
+    direction: 'receivable',
+    category: 'sales',
+    status: 'active',
+    counterpartyName: '',
+    counterpartyContact: '',
+    ourEntity: '',
+    currency: 'CNY',
+    totalAmount: '',
+    signDate: today,
+    startDate: today,
+    endDate: '',
+    autoRenew: false,
+    remindDaysBefore: String(defaultRemindDays || 30),
+    owner: currentUser
+      ? {
+          userid: currentUser.userid,
+          nickname: currentUser.nickname,
+          avatar: currentUser.avatar,
+        }
+      : null,
+    ccUsers: [],
+    projectId: '',
+    projectName: '',
+    notes: '',
+    attachments: [],
+  }
+}
+
+export function ContractFormModal({
+  open,
+  contract,
+  currentUser,
+  defaultRemindDays = 30,
+  onClose,
+  onSaved,
+}: ContractFormModalProps) {
+  const { t } = useLocale()
+  useBackLayer(open, onClose)
+
+  const isEdit = Boolean(contract)
+  const draftKey = `contracts_draft_v1_${currentUser?.userid ?? 0}`
+
+  const [form, setForm] = useState<DraftState>(() =>
+    emptyDraft(currentUser, defaultRemindDays),
+  )
+  const [draftRestored, setDraftRestored] = useState(false)
+  const [projects, setProjects] = useState<Array<DooTaskProjectLite>>([])
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    void fetchDooTaskProjects()
+      .then((res) => setProjects(res.items ?? []))
+      .catch(() => setProjects([]))
+
+    if (contract) {
+      setDraftRestored(false)
+      setForm({
+        contractNo: contract.contractNo,
+        title: contract.title,
+        direction: contract.direction,
+        category: contract.category,
+        status: contract.status,
+        counterpartyName: contract.counterpartyName,
+        counterpartyContact: contract.counterpartyContact,
+        ourEntity: contract.ourEntity,
+        currency: contract.currency,
+        totalAmount: String(contract.totalAmount || ''),
+        signDate: contract.signDate,
+        startDate: contract.startDate,
+        endDate: contract.endDate ?? '',
+        autoRenew: contract.autoRenew,
+        remindDaysBefore: String(contract.remindDaysBefore),
+        owner: {
+          userid: contract.ownerId,
+          nickname: contract.ownerName,
+          avatar: contract.ownerAvatar,
+        },
+        ccUsers: contract.ccUsers ?? [],
+        projectId: contract.projectId ? String(contract.projectId) : '',
+        projectName: contract.projectName ?? '',
+        notes: contract.notes ?? '',
+        attachments: contract.attachments ?? [],
+      })
+    } else {
+      try {
+        const raw = localStorage.getItem(draftKey)
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<DraftState>
+          if (parsed.title || parsed.counterpartyName) {
+            setForm({
+              ...emptyDraft(currentUser, defaultRemindDays),
+              ...parsed,
+            })
+            setDraftRestored(true)
+            return
+          }
+        }
+      } catch {
+        // ignore
+      }
+      setDraftRestored(false)
+      setForm(emptyDraft(currentUser, defaultRemindDays))
+    }
+  }, [open, contract, currentUser, defaultRemindDays, draftKey])
+
+  useEffect(() => {
+    if (!open || isEdit) return
+    try {
+      if (form.title.trim() || form.counterpartyName.trim() || form.notes.trim()) {
+        localStorage.setItem(draftKey, JSON.stringify(form))
+      }
+    } catch {
+      // ignore
+    }
+  }, [open, isEdit, form, draftKey])
+
+  if (!open) return null
+
+  function patchForm<K extends keyof DraftState>(key: K, val: DraftState[K]) {
+    setForm((prev) => ({ ...prev, [key]: val }))
+  }
+
+  function clearDraft() {
+    try {
+      localStorage.removeItem(draftKey)
+    } catch {
+      // ignore
+    }
+    setDraftRestored(false)
+    setForm(emptyDraft(currentUser, defaultRemindDays))
+  }
+
+  async function handlePickOwner() {
+    const picked = await pickDooTaskUsers({
+      selected: form.owner ? [form.owner.userid] : [],
+      max: 1,
+    })
+    if (picked && picked.length > 0) {
+      patchForm('owner', picked[0])
+    } else if (picked === null) {
+      await showToast('info', t('taskStandaloneHint'))
+    }
+  }
+
+  async function handlePickCc() {
+    const picked = await pickDooTaskUsers({
+      selected: form.ccUsers.map((u) => u.userid),
+      max: 10,
+    })
+    if (picked) {
+      patchForm('ccUsers', picked)
+    } else {
+      await showToast('info', t('taskStandaloneHint'))
+    }
+  }
+
+  async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setUploading(true)
+    try {
+      const uploaded = await uploadContractFile(file, contract?.id ?? null)
+      patchForm('attachments', [...form.attachments, uploaded])
+    } catch (err) {
+      await showToast('error', (err as Error).message)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!form.title.trim()) {
+      await showToast('warning', t('fieldTitle'))
+      return
+    }
+    if (!form.counterpartyName.trim()) {
+      await showToast('warning', t('fieldCounterparty'))
+      return
+    }
+
+    const selectedProject = projects.find(
+      (p) => String(p.id) === form.projectId,
+    )
+
+    const payload = {
+      contractNo: form.contractNo.trim() || undefined,
+      title: form.title.trim(),
+      direction: form.direction,
+      category: form.category,
+      status: form.status,
+      counterpartyName: form.counterpartyName.trim(),
+      counterpartyContact: form.counterpartyContact.trim(),
+      ourEntity: form.ourEntity.trim(),
+      currency: form.currency,
+      totalAmount:
+        form.direction === 'framework' ? 0 : Number(form.totalAmount) || 0,
+      signDate: form.signDate,
+      startDate: form.startDate,
+      endDate: form.endDate.trim() ? form.endDate.trim() : null,
+      autoRenew: form.autoRenew,
+      remindDaysBefore: Number(form.remindDaysBefore) || 30,
+      ownerId: form.owner?.userid ?? currentUser?.userid ?? 1,
+      ownerName: form.owner?.nickname ?? currentUser?.nickname ?? '',
+      ownerAvatar: form.owner?.avatar ?? currentUser?.avatar ?? '',
+      ccUserIds: form.ccUsers.map((u) => u.userid),
+      ccUsers: form.ccUsers,
+      projectId: form.projectId ? Number(form.projectId) : null,
+      projectName: selectedProject?.name ?? (form.projectId ? form.projectName : ''),
+      notes: form.notes.trim(),
+      attachments: form.attachments,
+    }
+
+    setSaving(true)
+    try {
+      const res = contract
+        ? await updateContractApi(contract.id, payload)
+        : await createContractApi(payload)
+      if (!contract) {
+        try {
+          localStorage.removeItem(draftKey)
+        } catch {
+          // ignore
+        }
+      }
+      await showToast('success', t('savedSuccess'))
+      onSaved(res.contract)
+      onClose()
+    } catch (err) {
+      await showToast('error', (err as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--mask)] p-3 sm:p-4"
+      style={{
+        paddingTop: 'calc(var(--overlay-top) + 12px)',
+        paddingBottom: 'calc(var(--safe-bottom) + 12px)',
+      }}
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        data-state="open"
+        aria-modal="true"
+        className="flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[var(--block)] shadow-[var(--overlay-shadow)]"
+        style={{
+          maxHeight:
+            'calc(100dvh - 2rem - var(--overlay-top) - var(--safe-bottom))',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-[var(--separator)] px-5 py-3.5">
+          <h3 className="text-base font-semibold text-[var(--text)]">
+            {isEdit ? t('editContract') : t('createContract')}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-2)] ct-hover-fill"
+            aria-label={t('close')}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            {draftRestored && !isEdit && (
+              <div className="flex items-center justify-between rounded-xl bg-[var(--primary-soft)] px-3 py-2 text-xs text-[var(--primary-text)]">
+                <span>{t('draftRestored')}</span>
+                <button
+                  type="button"
+                  onClick={clearDraft}
+                  className="font-medium underline"
+                >
+                  {t('clearDraft')}
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldContractNo')}
+                </label>
+                <input
+                  className="ct-input"
+                  value={form.contractNo}
+                  onChange={(e) => patchForm('contractNo', e.target.value)}
+                  placeholder={t('fieldContractNoPlaceholder')}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldStatus')}
+                </label>
+                <select
+                  className="ct-input"
+                  value={form.status}
+                  onChange={(e) =>
+                    patchForm('status', e.target.value as ContractStatus)
+                  }
+                >
+                  <option value="active">{t('status_active')}</option>
+                  <option value="draft">{t('status_draft')}</option>
+                  <option value="completed">{t('status_completed')}</option>
+                  <option value="terminated">{t('status_terminated')}</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                {t('fieldTitle')} *
+              </label>
+              <input
+                className="ct-input"
+                value={form.title}
+                onChange={(e) => patchForm('title', e.target.value)}
+                placeholder={t('fieldTitlePlaceholder')}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldDirection')}
+                </label>
+                <select
+                  className="ct-input"
+                  value={form.direction}
+                  onChange={(e) =>
+                    patchForm('direction', e.target.value as ContractDirection)
+                  }
+                >
+                  <option value="receivable">{t('dir_receivable')}</option>
+                  <option value="payable">{t('dir_payable')}</option>
+                  <option value="framework">{t('dir_framework')}</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldCategory')}
+                </label>
+                <select
+                  className="ct-input"
+                  value={form.category}
+                  onChange={(e) =>
+                    patchForm('category', e.target.value as ContractCategory)
+                  }
+                >
+                  <option value="sales">{t('cat_sales')}</option>
+                  <option value="maintenance">{t('cat_maintenance')}</option>
+                  <option value="cloud_saas">{t('cat_cloud_saas')}</option>
+                  <option value="procurement">{t('cat_procurement')}</option>
+                  <option value="lease_admin">{t('cat_lease_admin')}</option>
+                  <option value="nda">{t('cat_nda')}</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldCounterparty')} *
+                </label>
+                <input
+                  className="ct-input"
+                  value={form.counterpartyName}
+                  onChange={(e) =>
+                    patchForm('counterpartyName', e.target.value)
+                  }
+                  placeholder={t('fieldCounterpartyPlaceholder')}
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldContact')}
+                </label>
+                <input
+                  className="ct-input"
+                  value={form.counterpartyContact}
+                  onChange={(e) =>
+                    patchForm('counterpartyContact', e.target.value)
+                  }
+                  placeholder={t('fieldContactPlaceholder')}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-1">
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldCurrency')}
+                </label>
+                <select
+                  className="ct-input"
+                  value={form.currency}
+                  onChange={(e) =>
+                    patchForm('currency', e.target.value as CurrencyCode)
+                  }
+                  disabled={form.direction === 'framework'}
+                >
+                  <option value="CNY">CNY (¥)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="HKD">HKD (HK$)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="JPY">JPY (¥)</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldTotalAmount')}
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="ct-input"
+                  value={form.direction === 'framework' ? '0' : form.totalAmount}
+                  onChange={(e) => patchForm('totalAmount', e.target.value)}
+                  disabled={form.direction === 'framework'}
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                {t('fieldOurEntity')}
+              </label>
+              <input
+                className="ct-input"
+                value={form.ourEntity}
+                onChange={(e) => patchForm('ourEntity', e.target.value)}
+                placeholder={t('fieldOurEntityPlaceholder')}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldSignDate')}
+                </label>
+                <input
+                  type="date"
+                  className="ct-input"
+                  value={form.signDate}
+                  onChange={(e) => patchForm('signDate', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldStartDate')}
+                </label>
+                <input
+                  type="date"
+                  className="ct-input"
+                  value={form.startDate}
+                  onChange={(e) => patchForm('startDate', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldEndDate')}
+                </label>
+                <input
+                  type="date"
+                  className="ct-input"
+                  value={form.endDate}
+                  onChange={(e) => patchForm('endDate', e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-xl bg-[var(--block-2)] px-3.5 py-2.5">
+                <span className="text-xs font-medium text-[var(--text)]">
+                  {t('fieldAutoRenew')}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={form.autoRenew}
+                  onClick={() => patchForm('autoRenew', !form.autoRenew)}
+                  className="ct-switch"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldRemindDays')}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="365"
+                  className="ct-input"
+                  value={form.remindDaysBefore}
+                  onChange={(e) =>
+                    patchForm('remindDaysBefore', e.target.value)
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldOwner')}
+                </label>
+                <button
+                  type="button"
+                  onClick={handlePickOwner}
+                  className="flex w-full items-center justify-between rounded-lg bg-[var(--fill)] px-3 py-2 text-xs text-[var(--text)] ct-hover-fill"
+                >
+                  <span className="truncate">
+                    {form.owner?.nickname || t('pickUser')}
+                  </span>
+                  <Users className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" />
+                </button>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                  {t('fieldCcUsers')}
+                </label>
+                <button
+                  type="button"
+                  onClick={handlePickCc}
+                  className="flex w-full items-center justify-between rounded-lg bg-[var(--fill)] px-3 py-2 text-xs text-[var(--text)] ct-hover-fill"
+                >
+                  <span className="truncate">
+                    {form.ccUsers.length > 0
+                      ? form.ccUsers.map((u) => u.nickname).join('、')
+                      : t('pickUser')}
+                  </span>
+                  <Users className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" />
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                {t('fieldProject')}
+              </label>
+              <select
+                className="ct-input"
+                value={form.projectId}
+                onChange={(e) => {
+                  const val = e.target.value
+                  const found = projects.find((p) => String(p.id) === val)
+                  patchForm('projectId', val)
+                  patchForm('projectName', found?.name ?? '')
+                }}
+              >
+                <option value="">{t('fieldProjectNone')}</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
+                {t('fieldNotes')}
+              </label>
+              <textarea
+                className="ct-textarea"
+                rows={3}
+                value={form.notes}
+                onChange={(e) => patchForm('notes', e.target.value)}
+                placeholder={t('fieldNotesPlaceholder')}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[var(--text-2)]">
+                {t('fieldAttachments')}
+              </label>
+              <div className="space-y-2">
+                {form.attachments.map((f) => (
+                  <div
+                    key={f.id}
+                    className="flex items-center justify-between rounded-lg bg-[var(--fill)] px-3 py-1.5 text-xs"
+                  >
+                    <span className="flex items-center gap-1.5 truncate text-[var(--text)]">
+                      <Paperclip className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" />
+                      <span className="truncate">{f.name}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patchForm(
+                          'attachments',
+                          form.attachments.filter((item) => item.id !== f.id),
+                        )
+                      }
+                      className="ml-2 text-[var(--text-3)] hover:text-[var(--danger-text)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--fill-button)] px-3 py-1.5 text-xs font-medium text-[var(--text)] ct-hover-fill">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{uploading ? t('uploading') : t('uploadFile')}</span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx"
+                    disabled={uploading}
+                    onChange={handleUpload}
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 border-t border-[var(--separator)] px-5 py-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg bg-[var(--fill-button)] px-4 py-2 text-xs font-medium text-[var(--text)] ct-hover-fill"
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={saving || uploading}
+              className="rounded-lg bg-[var(--brand)] px-4 py-2 text-xs font-medium text-white ct-hover-primary disabled:opacity-60"
+            >
+              {saving ? t('saving') : t('submit')}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
