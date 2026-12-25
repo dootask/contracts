@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Paperclip, Trash2, Upload, X } from 'lucide-react'
 import { createPlanApi, updatePlanApi, uploadContractFile } from '#/lib/api'
+import { AppSelect } from '#/components/ui/AppSelect'
 import { useBackLayer } from '#/lib/back-intercept'
 import { todayIsoDate } from '#/lib/domain'
 import { showToast } from '#/lib/dootask'
@@ -296,19 +297,19 @@ export function PlanFormModal({
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('invoiceStatus')}
                 </label>
-                <select
-                  className="ct-input"
+                <AppSelect
+                  variant="field"
                   value={invoiceStatus}
-                  onChange={(e) =>
-                    setInvoiceStatus(e.target.value as InvoiceStatus)
-                  }
-                >
-                  <option value="unbilled">{t('invoice_unbilled')}</option>
-                  <option value="billed">{t('invoice_billed')}</option>
-                  <option value="not_required">
-                    {t('invoice_not_required')}
-                  </option>
-                </select>
+                  onValueChange={(v) => setInvoiceStatus(v as InvoiceStatus)}
+                  options={[
+                    { value: 'unbilled', label: t('invoice_unbilled') },
+                    { value: 'billed', label: t('invoice_billed') },
+                    {
+                      value: 'not_required',
+                      label: t('invoice_not_required'),
+                    },
+                  ]}
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">

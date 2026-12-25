@@ -6,6 +6,7 @@ import {
   PlanStatusBadge,
 } from '#/components/ContractBadges'
 import { PlanFormModal } from '#/components/PlanFormModal'
+import { AppSelect } from '#/components/ui/AppSelect'
 import { fetchPlans } from '#/lib/api'
 import { formatMoney } from '#/lib/domain'
 import { showToast } from '#/lib/dootask'
@@ -80,7 +81,7 @@ export function PlansView({
                 key={st}
                 type="button"
                 onClick={() => setStatus(st)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                className={`inline-flex h-7 items-center rounded-full px-3 text-xs font-medium transition ${
                   active
                     ? 'bg-[var(--brand)] text-white'
                     : 'bg-[var(--block)] text-[var(--text-2)] ct-hover-block'
@@ -90,17 +91,18 @@ export function PlansView({
               </button>
             )
           })}
-          <select
+          <AppSelect
+            variant="pill"
             value={direction}
-            onChange={(e) =>
-              setDirection(e.target.value as ContractDirection | 'all')
+            onValueChange={(v) =>
+              setDirection(v as ContractDirection | 'all')
             }
-            className="ct-input !w-auto !h-8 !rounded-full !text-xs !px-3"
-          >
-            <option value="all">{t('dir_all')}</option>
-            <option value="receivable">{t('dir_receivable')}</option>
-            <option value="payable">{t('dir_payable')}</option>
-          </select>
+            options={[
+              { value: 'all', label: t('dir_all') },
+              { value: 'receivable', label: t('dir_receivable') },
+              { value: 'payable', label: t('dir_payable') },
+            ]}
+          />
         </div>
 
         <div className="relative w-full md:w-72">

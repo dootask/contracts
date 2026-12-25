@@ -23,6 +23,7 @@ import { ContractDetailDrawer } from '#/components/ContractDetailDrawer'
 import { ContractFormModal } from '#/components/ContractFormModal'
 import { PlansView } from '#/components/PlansView'
 import { SettingsView } from '#/components/SettingsView'
+import { AppSelect } from '#/components/ui/AppSelect'
 import {
   exportContractsCsvApi,
   fetchContracts,
@@ -217,6 +218,16 @@ function ContractsAppPage() {
     'receivable',
     'payable',
     'framework',
+  ]
+
+  const statusOptions = [
+    { value: 'all', label: t('status_all') },
+    { value: 'active', label: t('status_active') },
+    { value: 'expiring_soon', label: t('status_expiring_soon') },
+    { value: 'overdue', label: t('status_overdue') },
+    { value: 'draft', label: t('status_draft') },
+    { value: 'completed', label: t('status_completed') },
+    { value: 'terminated', label: t('status_terminated') },
   ]
 
   return (
@@ -426,7 +437,7 @@ function ContractsAppPage() {
                       key={dir}
                       type="button"
                       onClick={() => setDirection(dir)}
-                      className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                      className={`inline-flex h-7 items-center rounded-full px-3 text-xs font-medium transition ${
                         active
                           ? 'bg-[var(--brand)] text-white'
                           : 'bg-[var(--block)] text-[var(--text-2)] ct-hover-block'
@@ -437,23 +448,14 @@ function ContractsAppPage() {
                   )
                 })}
 
-                <select
+                <AppSelect
+                  variant="pill"
                   value={statusFilter}
-                  onChange={(e) =>
-                    setStatusFilter(e.target.value as ContractFilterStatus)
+                  onValueChange={(v) =>
+                    setStatusFilter(v as ContractFilterStatus)
                   }
-                  className="ct-input !h-8 !w-auto !rounded-full !px-3 !text-xs"
-                >
-                  <option value="all">{t('status_all')}</option>
-                  <option value="active">{t('status_active')}</option>
-                  <option value="expiring_soon">
-                    {t('status_expiring_soon')}
-                  </option>
-                  <option value="overdue">{t('status_overdue')}</option>
-                  <option value="draft">{t('status_draft')}</option>
-                  <option value="completed">{t('status_completed')}</option>
-                  <option value="terminated">{t('status_terminated')}</option>
-                </select>
+                  options={statusOptions}
+                />
 
                 {(activeFilterCount > 0 || keyword.trim()) && (
                   <button
@@ -551,24 +553,15 @@ function ContractsAppPage() {
                     </button>
                   ))}
                 </div>
-                <select
+                <AppSelect
+                  variant="field"
                   value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value as ContractFilterStatus)
+                  onValueChange={(v) => {
+                    setStatusFilter(v as ContractFilterStatus)
                     setMobileFilterOpen(false)
                   }}
-                  className="ct-input"
-                >
-                  <option value="all">{t('status_all')}</option>
-                  <option value="active">{t('status_active')}</option>
-                  <option value="expiring_soon">
-                    {t('status_expiring_soon')}
-                  </option>
-                  <option value="overdue">{t('status_overdue')}</option>
-                  <option value="draft">{t('status_draft')}</option>
-                  <option value="completed">{t('status_completed')}</option>
-                  <option value="terminated">{t('status_terminated')}</option>
-                </select>
+                  options={statusOptions}
+                />
               </div>
             )}
 

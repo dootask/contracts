@@ -6,6 +6,7 @@ import {
   updateContractApi,
   uploadContractFile,
 } from '#/lib/api'
+import { AppSelect } from '#/components/ui/AppSelect'
 import { useBackLayer } from '#/lib/back-intercept'
 import { todayIsoDate } from '#/lib/domain'
 import { pickDooTaskUsers, showToast } from '#/lib/dootask'
@@ -369,18 +370,19 @@ export function ContractFormModal({
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldStatus')}
                 </label>
-                <select
-                  className="ct-input"
+                <AppSelect
+                  variant="field"
                   value={form.status}
-                  onChange={(e) =>
-                    patchForm('status', e.target.value as ContractStatus)
+                  onValueChange={(v) =>
+                    patchForm('status', v as ContractStatus)
                   }
-                >
-                  <option value="active">{t('status_active')}</option>
-                  <option value="draft">{t('status_draft')}</option>
-                  <option value="completed">{t('status_completed')}</option>
-                  <option value="terminated">{t('status_terminated')}</option>
-                </select>
+                  options={[
+                    { value: 'active', label: t('status_active') },
+                    { value: 'draft', label: t('status_draft') },
+                    { value: 'completed', label: t('status_completed') },
+                    { value: 'terminated', label: t('status_terminated') },
+                  ]}
+                />
               </div>
             </div>
 
@@ -402,36 +404,38 @@ export function ContractFormModal({
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldDirection')}
                 </label>
-                <select
-                  className="ct-input"
+                <AppSelect
+                  variant="field"
                   value={form.direction}
-                  onChange={(e) =>
-                    patchForm('direction', e.target.value as ContractDirection)
+                  onValueChange={(v) =>
+                    patchForm('direction', v as ContractDirection)
                   }
-                >
-                  <option value="receivable">{t('dir_receivable')}</option>
-                  <option value="payable">{t('dir_payable')}</option>
-                  <option value="framework">{t('dir_framework')}</option>
-                </select>
+                  options={[
+                    { value: 'receivable', label: t('dir_receivable') },
+                    { value: 'payable', label: t('dir_payable') },
+                    { value: 'framework', label: t('dir_framework') },
+                  ]}
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldCategory')}
                 </label>
-                <select
-                  className="ct-input"
+                <AppSelect
+                  variant="field"
                   value={form.category}
-                  onChange={(e) =>
-                    patchForm('category', e.target.value as ContractCategory)
+                  onValueChange={(v) =>
+                    patchForm('category', v as ContractCategory)
                   }
-                >
-                  <option value="sales">{t('cat_sales')}</option>
-                  <option value="maintenance">{t('cat_maintenance')}</option>
-                  <option value="cloud_saas">{t('cat_cloud_saas')}</option>
-                  <option value="procurement">{t('cat_procurement')}</option>
-                  <option value="lease_admin">{t('cat_lease_admin')}</option>
-                  <option value="nda">{t('cat_nda')}</option>
-                </select>
+                  options={[
+                    { value: 'sales', label: t('cat_sales') },
+                    { value: 'maintenance', label: t('cat_maintenance') },
+                    { value: 'cloud_saas', label: t('cat_cloud_saas') },
+                    { value: 'procurement', label: t('cat_procurement') },
+                    { value: 'lease_admin', label: t('cat_lease_admin') },
+                    { value: 'nda', label: t('cat_nda') },
+                  ]}
+                />
               </div>
             </div>
 
@@ -470,20 +474,21 @@ export function ContractFormModal({
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldCurrency')}
                 </label>
-                <select
-                  className="ct-input"
+                <AppSelect
+                  variant="field"
                   value={form.currency}
-                  onChange={(e) =>
-                    patchForm('currency', e.target.value as CurrencyCode)
+                  onValueChange={(v) =>
+                    patchForm('currency', v as CurrencyCode)
                   }
                   disabled={form.direction === 'framework'}
-                >
-                  <option value="CNY">CNY (¥)</option>
-                  <option value="USD">USD ($)</option>
-                  <option value="HKD">HKD (HK$)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="JPY">JPY (¥)</option>
-                </select>
+                  options={[
+                    { value: 'CNY', label: 'CNY (¥)' },
+                    { value: 'USD', label: 'USD ($)' },
+                    { value: 'HKD', label: 'HKD (HK$)' },
+                    { value: 'EUR', label: 'EUR (€)' },
+                    { value: 'JPY', label: 'JPY (¥)' },
+                  ]}
+                />
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
@@ -619,23 +624,22 @@ export function ContractFormModal({
               <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                 {t('fieldProject')}
               </label>
-              <select
-                className="ct-input"
+              <AppSelect
+                variant="field"
                 value={form.projectId}
-                onChange={(e) => {
-                  const val = e.target.value
+                onValueChange={(val) => {
                   const found = projects.find((p) => String(p.id) === val)
                   patchForm('projectId', val)
                   patchForm('projectName', found?.name ?? '')
                 }}
-              >
-                <option value="">{t('fieldProjectNone')}</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={String(p.id)}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: t('fieldProjectNone') },
+                  ...projects.map((p) => ({
+                    value: String(p.id),
+                    label: p.name,
+                  })),
+                ]}
+              />
             </div>
 
             <div>
