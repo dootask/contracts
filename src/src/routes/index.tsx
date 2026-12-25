@@ -221,9 +221,9 @@ function ContractsAppPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[var(--canvas)]">
-      {/* 沉浸式顶栏：对齐统一 4 插件视觉规范 */}
+      {/* 沉浸式顶栏：通透浮在主画布上，无单独背景色与底部边框 */}
       <header
-        className="flex shrink-0 items-center gap-3 border-b border-border bg-[var(--block)]"
+        className="flex shrink-0 items-center gap-3 bg-transparent"
         style={{
           paddingTop: 'var(--capsule-top, 12px)',
           paddingBottom: '10px',
@@ -255,7 +255,7 @@ function ContractsAppPage() {
                   onClick={() => setTab(item.id)}
                   className={`inline-flex h-[28px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] transition-all duration-150 ${
                     active
-                      ? 'bg-background font-semibold text-foreground shadow-xs'
+                      ? 'bg-[var(--segment)] font-semibold text-foreground shadow-xs'
                       : 'font-medium text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -285,8 +285,8 @@ function ContractsAppPage() {
         </button>
       </header>
 
-      {/* 窄屏一级 Tab 紧凑横排分段栏 */}
-      <div className="border-b border-border bg-[var(--block)] px-4 py-1.5 md:hidden">
+      {/* 窄屏一级 Tab 紧凑横排分段栏（通透无背景色与底部边框） */}
+      <div className="bg-transparent px-4 pb-1.5 md:hidden">
         <div className="flex items-center gap-0.5 rounded-xl border border-border/40 bg-muted/80 p-0.5">
           {tabs.map((item) => {
             const active = tab === item.id
@@ -298,7 +298,7 @@ function ContractsAppPage() {
                 onClick={() => setTab(item.id)}
                 className={`inline-flex h-[28px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] transition-all duration-150 ${
                   active
-                    ? 'bg-background font-semibold text-foreground shadow-xs'
+                    ? 'bg-[var(--segment)] font-semibold text-foreground shadow-xs'
                     : 'font-medium text-muted-foreground'
                 }`}
               >
