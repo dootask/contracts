@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx'
 import type {
   Contract,
   ContractCategory,
@@ -69,7 +68,10 @@ const INVOICE_LABEL: Record<InvoiceStatus, string> = {
  * - 工作表 2「收付款计划」
  * 自动按中英文字符宽度计算 !cols 列宽。
  */
-export function buildContractsXlsxBase64(contracts: Array<Contract>): string {
+export async function buildContractsXlsxBase64(
+  contracts: Array<Contract>,
+): Promise<string> {
+  const XLSX = await import('xlsx')
   const contractAoa: Array<Array<string | number>> = [
     [
       '合同编号',

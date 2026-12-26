@@ -1,4 +1,4 @@
-import { getAppTokenSafe } from '@/lib/dootask'
+import { getAppTokenSafe, invalidateAppTokenCache } from '@/lib/dootask'
 import type {
   AlertSettings,
   Contract,
@@ -16,8 +16,12 @@ import type {
 
 const BASE = '/apps/contracts/api'
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = await getAppTokenSafe()
+async function apiFetch<T>(
+  path: string,
+  init?: RequestInit & { token?: string | null },
+): Promise<T> {
+  const token =
+    init && 'token' in init ? init.token : await getAppTokenSafe()
   const headers = new Headers(init?.headers)
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
@@ -31,6 +35,9 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   const res = await fetch(`${BASE}${path}`, { ...init, headers })
+  if (res.status === 401) {
+    invalidateAppTokenCache()
+  }
   const data = (await res.json().catch(() => ({}))) as {
     error?: string
     message?: string
@@ -41,17 +48,20 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return data
 }
 
-export function fetchMe(): Promise<MeResponse> {
-  return apiFetch<MeResponse>('/me')
+export function fetchMe(opts?: { token?: string | null }): Promise<MeResponse> {
+  return apiFetch<MeResponse>('/me', opts)
 }
 
-export function fetchContracts(params?: {
-  direction?: ContractDirection | 'all'
-  status?: ContractFilterStatus
-  category?: ContractCategory | 'all'
-  keyword?: string
-  includePlans?: boolean
-}): Promise<{ items: Array<Contract>; kpi: DashboardKpi; total: number }> {
+export function fetchContracts(
+  params?: {
+    direction?: ContractDirection | 'all'
+    status?: ContractFilterStatus
+    category?: ContractCategory | 'all'
+    keyword?: string
+    includePlans?: boolean
+  },
+  opts?: { token?: string | null },
+): Promise<{ items: Array<Contract>; kpi: DashboardKpi; total: number }> {
   const q = new URLSearchParams()
   if (params?.direction && params.direction !== 'all')
     q.set('direction', params.direction)
@@ -61,7 +71,7 @@ export function fetchContracts(params?: {
   if (params?.keyword?.trim()) q.set('keyword', params.keyword.trim())
   if (params?.includePlans) q.set('includePlans', 'true')
   const qs = q.toString()
-  return apiFetch(`/contracts${qs ? `?${qs}` : ''}`)
+  return apiFetch(`/contracts${qs ? `?${qs}` : ''}`, opts)
 }
 
 export function fetchContractDetail(id: string): Promise<{ contract: Contract }> {

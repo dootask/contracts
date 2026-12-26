@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CalendarClock,
@@ -19,18 +19,13 @@ import {
   ProgressBar,
   UserChip,
 } from '@/components/ContractBadges'
-import { ContractDetailDrawer } from '@/components/ContractDetailDrawer'
-import { ContractFormModal } from '@/components/ContractFormModal'
-import { PlansView } from '@/components/PlansView'
-import { SettingsView } from '@/components/SettingsView'
 import { createExportApi, fetchContracts, fetchMe } from '@/lib/api'
 import { formatMoney, todayIsoDate } from '@/lib/domain'
-import { buildContractsXlsxBase64 } from '@/lib/export'
 import {
   downloadDooTaskFile,
+  getAppTokenSafe,
   seedUserProfiles,
   showToast,
-  useDooTask,
 } from '@/lib/dootask'
 import { useLocale } from '@/lib/i18n'
 import type {
@@ -40,6 +35,26 @@ import type {
   DashboardKpi,
   MeResponse,
 } from '@/lib/types'
+
+// 按需懒加载非首屏次级页签、详情抽屉与编辑弹窗，瘦身首屏 bundle
+const ContractDetailDrawer = lazy(() =>
+  import('@/components/ContractDetailDrawer').then((m) => ({
+    default: m.ContractDetailDrawer,
+  })),
+)
+const ContractFormModal = lazy(() =>
+  import('@/components/ContractFormModal').then((m) => ({
+    default: m.ContractFormModal,
+  })),
+)
+const PlansView = lazy(() =>
+  import('@/components/PlansView').then((m) => ({ default: m.PlansView })),
+)
+const SettingsView = lazy(() =>
+  import('@/components/SettingsView').then((m) => ({
+    default: m.SettingsView,
+  })),
+)
 
 type ActiveTab = 'contracts' | 'plans' | 'settings'
 type ActiveKpiFilter = 'none' | 'receivable' | 'overdue' | 'expiring30'
@@ -60,7 +75,6 @@ const EMPTY_KPI: DashboardKpi = {
 
 export function ContractsWorkbench() {
   const { t } = useLocale()
-  const { status: hostStatus } = useDooTask()
 
   const [tab, setTab] = useState<ActiveTab>('contracts')
   const [me, setMe] = useState<MeResponse | null>(null)
@@ -76,12 +90,25 @@ export function ContractsWorkbench() {
   const [keyword, setKeyword] = useState('')
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false)
 
-  // 抽屉与弹窗
+  // 抽屉与弹窗（首次打开后才挂载对应懒加载 chunk，之后保持挂载以维持退场动画）
   const [selectedContractId, setSelectedContractId] = useState<string | null>(
     null,
   )
+  const [drawerMounted, setDrawerMounted] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
+  const [formMounted, setFormMounted] = useState(false)
   const [editingContract, setEditingContract] = useState<Contract | null>(null)
+
+  const openDetailDrawer = useCallback((id: string) => {
+    setDrawerMounted(true)
+    setSelectedContractId(id)
+  }, [])
+
+  const openContractForm = useCallback((contract: Contract | null) => {
+    setFormMounted(true)
+    setEditingContract(contract)
+    setFormOpen(true)
+  }, [])
 
   // 消费深链参数 (?contractId=xxx&tab=...) 后清理 URL 防止刷新重复弹出
   useEffect(() => {
@@ -91,7 +118,7 @@ export function ContractsWorkbench() {
     const deepTab = url.searchParams.get('tab')
     let changed = false
     if (deepId) {
-      setSelectedContractId(deepId)
+      openDetailDrawer(deepId)
       url.searchParams.delete('contractId')
       changed = true
     }
@@ -107,48 +134,76 @@ export function ContractsWorkbench() {
     if (changed) {
       window.history.replaceState({}, '', url.pathname + url.search + url.hash)
     }
-  }, [])
+  }, [openDetailDrawer])
 
-  // 加载身份信息
+  // 单调请求序号，防止首屏并行引导与后续筛选请求乱序覆盖
+  const contractsReqSeqRef = useRef(0)
+
+  // 首屏引导：拿到 getAppToken() 后立即通过 Promise.all 并行拉取 /api/me 与首屏合同台账，消除初始化串行瀑布
   useEffect(() => {
-    if (hostStatus === 'loading') return
     let cancelled = false
-    void fetchMe()
-      .then((res) => {
-        if (!cancelled) {
-          setMe(res)
-          if (res.user?.userid > 0) {
-            seedUserProfiles([res.user])
-          }
+    const reqSeq = ++contractsReqSeqRef.current
+    async function bootstrap() {
+      const token = await getAppTokenSafe()
+      if (cancelled) return
+      const [meRes, contractsRes] = await Promise.all([
+        fetchMe({ token }).catch(() => null),
+        fetchContracts(
+          { direction: 'all', status: 'all', keyword: '' },
+          { token },
+        ).catch((err: Error) => ({ __error: err }) as const),
+      ])
+      if (cancelled) return
+      if (meRes) {
+        setMe(meRes)
+        if (meRes.user?.userid > 0) {
+          seedUserProfiles([meRes.user])
         }
-      })
-      .catch(() => {})
+      }
+      if (reqSeq !== contractsReqSeqRef.current) return
+      if ('__error' in contractsRes) {
+        setHasLoaded(true)
+        await showToast('error', contractsRes.__error.message)
+      } else {
+        setContracts(contractsRes.items ?? [])
+        setKpi(contractsRes.kpi ?? EMPTY_KPI)
+        setHasLoaded(true)
+      }
+    }
+    void bootstrap()
     return () => {
       cancelled = true
     }
-  }, [hostStatus])
+  }, [])
 
   // SWR 加载合同台账：首次加载后切 Tab/改筛选不再闪烁骨架屏
   const loadContracts = useCallback(async () => {
+    const reqSeq = ++contractsReqSeqRef.current
     try {
       const res = await fetchContracts({
         direction,
         status: statusFilter,
         keyword,
       })
+      if (reqSeq !== contractsReqSeqRef.current) return
       setContracts(res.items ?? [])
       setKpi(res.kpi ?? EMPTY_KPI)
       setHasLoaded(true)
     } catch (err) {
+      if (reqSeq !== contractsReqSeqRef.current) return
       setHasLoaded(true)
       await showToast('error', (err as Error).message)
     }
   }, [direction, statusFilter, keyword])
 
+  const skipInitialLoadRef = useRef(true)
   useEffect(() => {
-    if (hostStatus === 'loading') return
+    if (skipInitialLoadRef.current) {
+      skipInitialLoadRef.current = false
+      return
+    }
     void loadContracts()
-  }, [hostStatus, loadContracts, refreshKey])
+  }, [loadContracts, refreshKey])
 
   const triggerRefresh = useCallback(() => {
     setRefreshKey((k) => k + 1)
@@ -191,18 +246,21 @@ export function ContractsWorkbench() {
     setKeyword('')
   }
 
-  // 前端 SheetJS 构造双工作表真 .xlsx（合同台账 + 收付款计划），经 POST /api/exports 换取 60s 一次性下载短链
+  // 前端 SheetJS 构造双工作表真 .xlsx（合同台账 + 收付款计划），按需动态加载 xlsx，经 POST /api/exports 换取 60s 一次性下载短链
   async function handleExportXlsx() {
     setExporting(true)
     try {
-      const res = await fetchContracts({
-        direction,
-        status: statusFilter,
-        keyword,
-        includePlans: true,
-      })
+      const [res, { buildContractsXlsxBase64 }] = await Promise.all([
+        fetchContracts({
+          direction,
+          status: statusFilter,
+          keyword,
+          includePlans: true,
+        }),
+        import('@/lib/export'),
+      ])
       const list = res.items ?? []
-      const contentBase64 = buildContractsXlsxBase64(list)
+      const contentBase64 = await buildContractsXlsxBase64(list)
       const filename = `contracts-${todayIsoDate()}.xlsx`
       const signed = await createExportApi({
         filename,
@@ -285,10 +343,7 @@ export function ContractsWorkbench() {
 
         <button
           type="button"
-          onClick={() => {
-            setEditingContract(null)
-            setFormOpen(true)
-          }}
+          onClick={() => openContractForm(null)}
           className="inline-flex h-[var(--capsule-height,30px)] shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition ct-hover-primary md:h-8"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -621,7 +676,7 @@ export function ContractsWorkbench() {
                       {contracts.map((c) => (
                         <tr
                           key={c.id}
-                          onClick={() => setSelectedContractId(c.id)}
+                          onClick={() => openDetailDrawer(c.id)}
                           className="cursor-pointer transition ct-hover-block"
                         >
                           <td className="px-4 py-3 max-w-[300px]">
@@ -733,7 +788,7 @@ export function ContractsWorkbench() {
                   {contracts.map((c) => (
                     <div
                       key={c.id}
-                      onClick={() => setSelectedContractId(c.id)}
+                      onClick={() => openDetailDrawer(c.id)}
                       className="rounded-2xl bg-[var(--block)] p-3.5 space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -806,52 +861,61 @@ export function ContractsWorkbench() {
         )}
 
         {tab === 'plans' && (
-          <PlansView
-            currentUser={me?.user ?? null}
-            refreshKey={refreshKey}
-            onOpenContract={(id) => setSelectedContractId(id)}
-            onChanged={triggerRefresh}
-          />
+          <Suspense fallback={null}>
+            <PlansView
+              currentUser={me?.user ?? null}
+              refreshKey={refreshKey}
+              onOpenContract={openDetailDrawer}
+              onChanged={triggerRefresh}
+            />
+          </Suspense>
         )}
 
         {tab === 'settings' && (
-          <SettingsView
-            me={me}
-            onUpdated={(next) =>
-              setMe((prev) => (prev ? { ...prev, alertSettings: next } : prev))
-            }
-          />
+          <Suspense fallback={null}>
+            <SettingsView
+              me={me}
+              onUpdated={(next) =>
+                setMe((prev) => (prev ? { ...prev, alertSettings: next } : prev))
+              }
+            />
+          </Suspense>
         )}
       </main>
 
-      {/* 合同详情抽屉 */}
-      <ContractDetailDrawer
-        contractId={selectedContractId}
-        refreshKey={refreshKey}
-        currentUser={me?.user ?? null}
-        onClose={() => setSelectedContractId(null)}
-        onEdit={(c) => {
-          setEditingContract(c)
-          setFormOpen(true)
-        }}
-        onChanged={triggerRefresh}
-        onSelectContract={(id) => setSelectedContractId(id)}
-      />
+      {/* 合同详情抽屉（首次打开时按需加载） */}
+      {(drawerMounted || selectedContractId !== null) && (
+        <Suspense fallback={null}>
+          <ContractDetailDrawer
+            contractId={selectedContractId}
+            refreshKey={refreshKey}
+            currentUser={me?.user ?? null}
+            onClose={() => setSelectedContractId(null)}
+            onEdit={(c) => openContractForm(c)}
+            onChanged={triggerRefresh}
+            onSelectContract={openDetailDrawer}
+          />
+        </Suspense>
+      )}
 
-      {/* 新建 / 编辑合同弹窗 */}
-      <ContractFormModal
-        open={formOpen}
-        contract={editingContract}
-        currentUser={me?.user ?? null}
-        defaultRemindDays={me?.alertSettings.defaultRemindDays ?? 30}
-        onClose={() => {
-          setFormOpen(false)
-          setEditingContract(null)
-        }}
-        onSaved={() => {
-          triggerRefresh()
-        }}
-      />
+      {/* 新建 / 编辑合同弹窗（首次打开时按需加载） */}
+      {(formMounted || formOpen) && (
+        <Suspense fallback={null}>
+          <ContractFormModal
+            open={formOpen}
+            contract={editingContract}
+            currentUser={me?.user ?? null}
+            defaultRemindDays={me?.alertSettings.defaultRemindDays ?? 30}
+            onClose={() => {
+              setFormOpen(false)
+              setEditingContract(null)
+            }}
+            onSaved={() => {
+              triggerRefresh()
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

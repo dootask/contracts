@@ -83,7 +83,7 @@ export function DooTaskProvider({ children }: { children: React.ReactNode }) {
     status: 'loading',
     hosted: false,
     hostUser: null,
-    theme: 'light',
+    theme: readInitialTheme(),
   }))
 
   useEffect(() => {
@@ -200,14 +200,38 @@ export function useDooTask(): DooTaskContextValue {
   return useContext(DooTaskContext)
 }
 
+const APP_TOKEN_TTL_MS = 15_000
+let cachedAppToken: string | null = null
+let cachedAppTokenAt = 0
+let inFlightAppToken: Promise<string | null> | null = null
+
+export function invalidateAppTokenCache(): void {
+  cachedAppToken = null
+  cachedAppTokenAt = 0
+}
+
 export async function getAppTokenSafe(): Promise<string | null> {
-  const tools = await getHostedTools()
-  if (!tools) return null
-  try {
-    return await tools.getAppToken()
-  } catch {
-    return null
+  if (cachedAppToken && Date.now() - cachedAppTokenAt < APP_TOKEN_TTL_MS) {
+    return cachedAppToken
   }
+  if (inFlightAppToken) return inFlightAppToken
+  inFlightAppToken = (async () => {
+    const tools = await getHostedTools()
+    if (!tools) return null
+    try {
+      const token = await tools.getAppToken()
+      if (token) {
+        cachedAppToken = token
+        cachedAppTokenAt = Date.now()
+      }
+      return token
+    } catch {
+      return null
+    } finally {
+      inFlightAppToken = null
+    }
+  })()
+  return inFlightAppToken
 }
 
 export async function showToast(

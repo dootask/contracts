@@ -135,6 +135,11 @@ async fn with_test_server(
     "<!doctype html><html><body>Contracts SPA</body></html>",
   )
   @fs.write_file("\{sdir}/assets/app.js", "console.log('contracts');")
+  @fs.write_file("\{sdir}/assets/app.js.br", "BROTLI_CONTRACTS")
+  @fs.write_file(
+    "\{sdir}/assets/app.js.gz",
+    b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\x03\x4b\xce\xcf\x2b\xce\xcf\x49\xd5\xcb\xc9\x4f\xd7\x50\x4f\xce\xcf\x2b\x29\x4a\x4c\x2e\x29\x56\xd7\xb4\x06\x00\x1b\x8a\xc4\xa0\x19\x00\x00\x00",
+  )
 
   let config : @contracts_server.AppConfig = {
     db_path: "\{tmp}/contracts.db",
@@ -145,7 +150,7 @@ async fn with_test_server(
     app_secret: "",
     admin_user_ids: [1],
     skip_seed,
-    version: "0.2.0",
+    version: "0.2.1",
     dev_bypass_auth: false,
   }
   let app = @contracts_server.AppState::init(config)
@@ -374,6 +379,38 @@ async test "security redlines: 401 without bearer token, health 200, static SPA 
 
     let (js_r, _) = @http.get("\{base_url}/assets/app.js")
     assert_eq(js_r.code, 200)
+
+    let br_headers : Map[@http.CaseInsensitiveString, String] = Map([])
+    br_headers[@http.CaseInsensitiveString("Accept-Encoding")] = "gzip, deflate, br"
+    let (js_br, _) = @http.get(
+      "\{base_url}/assets/app.js",
+      headers=br_headers,
+    )
+    assert_eq(js_br.code, 200)
+    assert_eq(
+      js_br.headers.get(@http.CaseInsensitiveString("Content-Encoding")),
+      Some("br"),
+    )
+    assert_eq(
+      js_br.headers.get(@http.CaseInsensitiveString("Vary")),
+      Some("Accept-Encoding"),
+    )
+
+    let gz_headers : Map[@http.CaseInsensitiveString, String] = Map([])
+    gz_headers[@http.CaseInsensitiveString("Accept-Encoding")] = "gzip"
+    let (js_gz, _) = @http.get(
+      "\{base_url}/assets/app.js",
+      headers=gz_headers,
+    )
+    assert_eq(js_gz.code, 200)
+    assert_eq(
+      js_gz.headers.get(@http.CaseInsensitiveString("Content-Encoding")),
+      Some("gzip"),
+    )
+    assert_eq(
+      js_gz.headers.get(@http.CaseInsensitiveString("Vary")),
+      Some("Accept-Encoding"),
+    )
 
     let (miss_r, _) = @http.get("\{base_url}/assets/does-not-exist.js")
     assert_eq(miss_r.code, 404)
