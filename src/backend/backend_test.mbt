@@ -150,7 +150,7 @@ async fn with_test_server(
     app_secret: "",
     admin_user_ids: [1],
     skip_seed,
-    version: "0.2.1",
+    version: "0.2.2",
     dev_bypass_auth: false,
   }
   let app = @contracts_server.AppState::init(config)
