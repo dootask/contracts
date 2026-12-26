@@ -390,10 +390,10 @@ export function ContractsWorkbench() {
               <button
                 type="button"
                 onClick={() => handleKpiClick('receivable')}
-                className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition ct-hover-block ${
+                className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition ${
                   activeKpi === 'receivable'
                     ? 'ring-2 ring-inset ring-[var(--brand)]'
-                    : ''
+                    : 'ct-card-hover'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
@@ -411,7 +411,7 @@ export function ContractsWorkbench() {
               <button
                 type="button"
                 onClick={() => handleKpiClick('receivable')}
-                className="rounded-2xl bg-[var(--block)] p-3.5 text-left transition ct-hover-block"
+                className="rounded-2xl bg-[var(--block)] p-3.5 text-left transition ct-card-hover"
               >
                 <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
                   <span className="truncate">{t('kpiReceivablePaid')}</span>
@@ -430,10 +430,10 @@ export function ContractsWorkbench() {
               <button
                 type="button"
                 onClick={() => handleKpiClick('overdue')}
-                className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition ct-hover-block ${
+                className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition ${
                   activeKpi === 'overdue'
                     ? 'ring-2 ring-inset ring-[var(--danger)]'
-                    : ''
+                    : 'ct-card-hover'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
@@ -457,10 +457,10 @@ export function ContractsWorkbench() {
               <button
                 type="button"
                 onClick={() => handleKpiClick('expiring30')}
-                className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition ct-hover-block ${
+                className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition ${
                   activeKpi === 'expiring30'
                     ? 'ring-2 ring-inset ring-[var(--warning)]'
-                    : ''
+                    : 'ct-card-hover'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
