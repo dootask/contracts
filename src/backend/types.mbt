@@ -1,5 +1,5 @@
 ///|
-pub const APP_VERSION : String = "0.2.2"
+pub const APP_VERSION : String = "0.2.3"
 
 ///|
 pub const DEFAULT_BOT_NAME : String = "合同台账"
