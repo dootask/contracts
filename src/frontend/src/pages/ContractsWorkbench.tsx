@@ -244,19 +244,9 @@ export function ContractsWorkbench() {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[var(--canvas)]">
       {/* 沉浸式顶栏：通透浮在主画布上，无单独背景色与底部边框 */}
-      <header
-        className="flex shrink-0 items-center gap-3 bg-transparent"
-        style={{
-          paddingTop: 'var(--capsule-top, 12px)',
-          paddingBottom: '10px',
-          paddingLeft: '16px',
-          paddingRight: 'var(--capsule-inset, 16px)',
-          minHeight:
-            'calc(var(--capsule-top, 12px) + var(--capsule-height, 30px) + 10px)',
-        }}
-      >
+      <header className="ct-app-header">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <FileText className="h-4 w-4" />
             </span>
@@ -308,7 +298,7 @@ export function ContractsWorkbench() {
       </header>
 
       {/* 窄屏一级 Tab 紧凑横排分段栏（通透无背景色与底部边框） */}
-      <div className="bg-transparent px-4 pb-1.5 md:hidden">
+      <div className="shrink-0 bg-transparent px-4 pt-0 pb-3 md:hidden">
         <div className="flex items-center gap-0.5 rounded-xl border border-border/40 bg-muted/80 p-0.5">
           {tabs.map((item) => {
             const active = tab === item.id
@@ -336,8 +326,8 @@ export function ContractsWorkbench() {
         </div>
       </div>
 
-      {/* 主滚动容器：header.bottom -> firstContentBlock.top = 16px (pt-4) */}
-      <main className="ct-safe-bottom flex-1 overflow-y-auto px-4 pt-4 md:px-6">
+      {/* 主滚动容器：移动端 pt-0 承接页签栏 12px 下边距；桌面端 header.bottom -> firstContentBlock.top = 16px (md:pt-4) */}
+      <main className="ct-safe-bottom flex-1 overflow-y-auto px-4 pt-0 md:px-6 md:pt-4">
         {tab === 'contracts' && (
           <div className="space-y-4">
             {/* 4 张轻量 KPI 卡片（点击直接联动过滤，ring-inset 选中态） */}
