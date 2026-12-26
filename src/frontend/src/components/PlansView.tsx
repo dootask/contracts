@@ -84,9 +84,9 @@ export function PlansView({
 
   return (
     <div className="space-y-4">
-      {/* 筛选栏 */}
-      <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* 筛选栏：移动端搜索框独占整行 w-full，筛选胶囊折行等高 h-9；桌面端同排等高 h-8 */}
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
           {statusTabs.map((st) => {
             const active = status === st
             return (
@@ -94,7 +94,7 @@ export function PlansView({
                 key={st}
                 type="button"
                 onClick={() => setStatus(st)}
-                className={`inline-flex h-7 items-center rounded-full px-3 text-xs font-medium transition ${
+                className={`inline-flex h-9 md:h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-medium transition ${
                   active
                     ? 'bg-[var(--brand)] text-white'
                     : 'bg-[var(--block)] text-[var(--text-2)] ct-hover-block'
@@ -118,10 +118,10 @@ export function PlansView({
           />
         </div>
 
-        <div className="relative w-full md:w-72">
+        <div className="relative order-first w-full md:order-last md:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-3)]" />
           <input
-            className="ct-input with-icon md:!rounded-full"
+            className="ct-input with-icon !h-9 md:!h-8 md:!rounded-full"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder={t('planSearchPlaceholder')}

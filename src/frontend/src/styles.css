@@ -319,26 +319,38 @@
     padding-left: 34px;
   }
 
-  input[type='date'].ct-input {
+  input[type='date'],
+  input[type='datetime-local'],
+  input[type='time'] {
     -webkit-appearance: none;
     appearance: none;
     display: flex;
     align-items: center;
     width: 100%;
-    inline-size: 100%;
     min-width: 0;
     max-width: 100%;
+    box-sizing: border-box;
+    line-height: 1.25;
+  }
+
+  input[type='date']::-webkit-date-and-time-value,
+  input[type='datetime-local']::-webkit-date-and-time-value,
+  input[type='time']::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    min-height: 100%;
+  }
+
+  input[type='date'].ct-input,
+  input[type='datetime-local'].ct-input,
+  input[type='time'].ct-input {
+    inline-size: 100%;
     padding-top: 0;
     padding-bottom: 0;
     text-align: left;
-  }
-
-  input[type='date'].ct-input::-webkit-date-and-time-value {
-    display: flex;
-    align-items: center;
-    text-align: left;
-    margin: 0;
-    min-height: 100%;
   }
 
   .ct-input:focus {

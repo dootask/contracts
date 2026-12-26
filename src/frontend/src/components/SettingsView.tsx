@@ -192,9 +192,9 @@ export function SettingsView({ me, onUpdated }: SettingsViewProps) {
             type="button"
             disabled={testing}
             onClick={() => void handleTestAlert()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] px-3.5 py-2 text-xs font-medium text-white ct-hover-primary disabled:opacity-60"
+            className="inline-flex h-10 md:h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] md:rounded-lg bg-[var(--brand)] px-4 text-sm md:text-[13px] font-medium text-white ct-hover-primary disabled:opacity-60"
           >
-            <Bell className="h-3.5 w-3.5" />
+            <Bell className="h-3.5 w-3.5 shrink-0" />
             {t('btnTestAlert')}
           </button>
           {isAdmin && (
@@ -202,9 +202,9 @@ export function SettingsView({ me, onUpdated }: SettingsViewProps) {
               type="button"
               disabled={scanning}
               onClick={() => void handleScanNow()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fill-button)] px-3.5 py-2 text-xs font-medium text-[var(--text)] ct-hover-fill disabled:opacity-60"
+              className="inline-flex h-10 md:h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] md:rounded-lg bg-[var(--fill-button)] px-4 text-sm md:text-[13px] font-medium text-[var(--text)] ct-hover-fill disabled:opacity-60"
             >
-              <Play className="h-3.5 w-3.5" />
+              <Play className="h-3.5 w-3.5 shrink-0" />
               {t('btnScanNow')}
             </button>
           )}

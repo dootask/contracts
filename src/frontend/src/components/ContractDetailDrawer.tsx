@@ -256,13 +256,19 @@ export function ContractDetailDrawer({
 
   async function handleTriggerTask(kind: 'collection' | 'renewal') {
     if (!contract) return
-    const overdueList = (contract.plans ?? [])
+    const overdueLines = (contract.plans ?? [])
       .filter((p) => p.effectiveStatus === 'overdue')
       .map(
         (p) =>
           `- ${p.stageName}：${formatMoney(p.plannedAmount, contract.currency)}（计划日期 ${p.plannedDate}，已逾期 ${p.daysOverdue} 天）`,
       )
-      .join('\n')
+
+    const counterpartyLine = [
+      contract.counterpartyName,
+      contract.counterpartyContact,
+    ]
+      .filter(Boolean)
+      .join(' ')
 
     const name =
       kind === 'collection'
@@ -273,22 +279,18 @@ export function ContractDetailDrawer({
       kind === 'collection'
         ? [
             `合同名称：${contract.title}`,
-            `相对方：${contract.counterpartyName} ${contract.counterpartyContact}`,
+            `相对方：${counterpartyLine}`,
             `合同总额：${formatMoney(contract.totalAmount, contract.currency)}（待收付：${formatMoney(contract.metrics.unpaidAmount, contract.currency)}）`,
-            overdueList ? `逾期节点：\n${overdueList}` : '',
-          ]
-            .filter(Boolean)
-            .join('\n')
+            ...(overdueLines.length > 0 ? ['逾期节点：', ...overdueLines] : []),
+          ].join('\n')
         : [
             `合同编号：${contract.contractNo}`,
             `合同名称：${contract.title}`,
-            `相对方：${contract.counterpartyName} ${contract.counterpartyContact}`,
+            `相对方：${counterpartyLine}`,
             `到期日期：${contract.endDate ?? '长期有效'}`,
             `自动续约：${contract.autoRenew ? '是' : '否'}`,
-            contract.notes ? `备注：${contract.notes}` : '',
-          ]
-            .filter(Boolean)
-            .join('\n')
+            ...(contract.notes ? [`备注：${contract.notes}`] : []),
+          ].join('\n')
 
     const res = await openDooTaskAddTask({
       name,
@@ -405,17 +407,17 @@ export function ContractDetailDrawer({
                   <button
                     type="button"
                     onClick={() => void handleTriggerTask('collection')}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary-soft)] px-3 py-1.5 text-xs font-medium text-[var(--primary-text)] hover:bg-[var(--primary-soft-hover)]"
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--primary-soft)] px-3 text-xs font-medium text-[var(--primary-text)] hover:bg-[var(--primary-soft-hover)]"
                   >
-                    <Send className="h-3.5 w-3.5" />
+                    <Send className="h-3.5 w-3.5 shrink-0" />
                     {t('taskFollowUp')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleTriggerTask('renewal')}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--info-soft)] px-3 py-1.5 text-xs font-medium text-[var(--info-text)]"
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--info-soft)] px-3 text-xs font-medium text-[var(--info-text)]"
                   >
-                    <CalendarClock className="h-3.5 w-3.5" />
+                    <CalendarClock className="h-3.5 w-3.5 shrink-0" />
                     {t('taskRenewal')}
                   </button>
                   {canEdit && (
@@ -424,9 +426,9 @@ export function ContractDetailDrawer({
                         <button
                           type="button"
                           onClick={() => void handleStatusAction('active')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 py-1.5 text-xs font-medium text-white ct-hover-primary"
+                          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--brand)] px-3 text-xs font-medium text-white ct-hover-primary"
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                           {t('actionActivate')}
                         </button>
                       )}
@@ -435,17 +437,17 @@ export function ContractDetailDrawer({
                           <button
                             type="button"
                             onClick={() => void handleRenew()}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fill-button)] px-3 py-1.5 text-xs font-medium text-[var(--text)] ct-hover-fill"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] ct-hover-fill"
                           >
-                            <RefreshCw className="h-3.5 w-3.5" />
+                            <RefreshCw className="h-3.5 w-3.5 shrink-0" />
                             {t('actionRenew')}
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleStatusAction('completed')}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fill-button)] px-3 py-1.5 text-xs font-medium text-[var(--text)] ct-hover-fill"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] ct-hover-fill"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                             {t('actionComplete')}
                           </button>
                           <button
@@ -453,7 +455,7 @@ export function ContractDetailDrawer({
                             onClick={() =>
                               void handleStatusAction('terminated')
                             }
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--danger-soft)] px-3 py-1.5 text-xs font-medium text-[var(--danger-text)]"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--danger-soft)] px-3 text-xs font-medium text-[var(--danger-text)]"
                           >
                             {t('actionTerminate')}
                           </button>
@@ -462,9 +464,9 @@ export function ContractDetailDrawer({
                       <button
                         type="button"
                         onClick={() => void handleDelete()}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--fill-button)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger-text)] ct-hover-fill"
+                        className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--danger-text)] ct-hover-fill"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         {t('actionDelete')}
                       </button>
                     </>

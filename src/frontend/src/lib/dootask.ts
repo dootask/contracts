@@ -149,17 +149,29 @@ export function DooTaskProvider({ children }: { children: React.ReactNode }) {
           }),
         )
 
+        const hostUserObj = user
+          ? {
+              userid: Number(user.userid),
+              nickname: user.nickname,
+              email: user.email,
+              userimg: normalizeAvatarUrl(user.userimg),
+            }
+          : null
+        if (hostUserObj && hostUserObj.userid > 0) {
+          seedUserProfiles([
+            {
+              userid: hostUserObj.userid,
+              nickname: hostUserObj.nickname || `用户#${hostUserObj.userid}`,
+              email: hostUserObj.email,
+              avatar: hostUserObj.userimg,
+            },
+          ])
+        }
+
         setState({
           status: 'ready',
           hosted: true,
-          hostUser: user
-            ? {
-                userid: Number(user.userid),
-                nickname: user.nickname,
-                email: user.email,
-                userimg: user.userimg,
-              }
-            : null,
+          hostUser: hostUserObj,
           theme: resolvedTheme,
         })
       } catch {
@@ -234,6 +246,128 @@ export async function confirmAction(options: {
   return window.confirm(`${options.title}\n\n${options.content}`)
 }
 
+export function normalizeAvatarUrl(raw?: string | null): string {
+  if (!raw) return ''
+  let s = raw.trim()
+  if (!s) return ''
+  if (s.startsWith('{{RemoteURL}}/')) {
+    s = `/${s.slice(14)}`
+  } else if (s.startsWith('{{RemoteURL}}')) {
+    s = `/${s.slice(13)}`
+  }
+  return s
+}
+
+const userProfileCache = new Map<number, UserLite>()
+const userProfileFetched = new Set<number>()
+const userProfileListeners = new Set<() => void>()
+let pendingUserIds = new Set<number>()
+let pendingFlushTimer: ReturnType<typeof setTimeout> | null = null
+
+function notifyUserProfileListeners(): void {
+  for (const listener of userProfileListeners) {
+    listener()
+  }
+}
+
+export function seedUserProfiles(users: Array<UserLite>): void {
+  let changed = false
+  for (const u of users) {
+    const id = Number(u.userid)
+    if (!id || id <= 0) continue
+    const normalizedAvatar = normalizeAvatarUrl(u.avatar)
+    const prev = userProfileCache.get(id)
+    const next: UserLite = {
+      userid: id,
+      nickname: u.nickname || prev?.nickname || `用户#${id}`,
+      email: u.email ?? prev?.email,
+      avatar: normalizedAvatar || prev?.avatar || '',
+    }
+    if (
+      !prev ||
+      prev.nickname !== next.nickname ||
+      prev.avatar !== next.avatar ||
+      prev.email !== next.email
+    ) {
+      userProfileCache.set(id, next)
+      changed = true
+    }
+    if (next.avatar) {
+      userProfileFetched.add(id)
+    }
+  }
+  if (changed) notifyUserProfileListeners()
+}
+
+export function getCachedUserProfile(userid: number): UserLite | undefined {
+  return userProfileCache.get(userid)
+}
+
+export function subscribeUserProfiles(listener: () => void): () => void {
+  userProfileListeners.add(listener)
+  return () => {
+    userProfileListeners.delete(listener)
+  }
+}
+
+export async function fetchUserProfilesSafe(
+  userIds: Array<number>,
+): Promise<Record<number, UserLite>> {
+  const uniqueIds = Array.from(
+    new Set(userIds.map((n) => Number(n)).filter((n) => n > 0)),
+  )
+  const missing = uniqueIds.filter((id) => !userProfileFetched.has(id))
+  if (missing.length > 0) {
+    const tools = await getHostedTools()
+    if (tools) {
+      try {
+        const profiles = await tools.fetchUsers(missing)
+        const resolved: Array<UserLite> = []
+        for (const p of profiles ?? []) {
+          const id = Number(p.userid)
+          if (id > 0) {
+            resolved.push({
+              userid: id,
+              nickname: p.nickname || `用户#${id}`,
+              email: p.email,
+              avatar: normalizeAvatarUrl(p.userimg),
+            })
+          }
+        }
+        for (const id of missing) {
+          userProfileFetched.add(id)
+        }
+        if (resolved.length > 0) {
+          seedUserProfiles(resolved)
+        }
+      } catch {
+        // ignore network/host failure and allow graceful fallback
+      }
+    }
+  }
+  const out: Record<number, UserLite> = {}
+  for (const id of uniqueIds) {
+    const cached = userProfileCache.get(id)
+    if (cached) out[id] = cached
+  }
+  return out
+}
+
+export function requestUserProfileAvatar(userid: number): void {
+  const id = Number(userid)
+  if (!id || id <= 0 || userProfileFetched.has(id)) return
+  pendingUserIds.add(id)
+  if (pendingFlushTimer !== null) return
+  pendingFlushTimer = setTimeout(() => {
+    pendingFlushTimer = null
+    const batch = Array.from(pendingUserIds)
+    pendingUserIds = new Set<number>()
+    if (batch.length > 0) {
+      void fetchUserProfilesSafe(batch)
+    }
+  }, 30)
+}
+
 export async function pickDooTaskUsers(options?: {
   selected?: Array<number>
   max?: number
@@ -249,15 +383,17 @@ export async function pickDooTaskUsers(options?: {
     if (ids.length === 0) return []
     const profiles = await tools.fetchUsers(ids).catch(() => [])
     const map = new Map(profiles.map((u) => [Number(u.userid), u]))
-    return ids.map((id) => {
+    const picked = ids.map((id) => {
       const u = map.get(id)
       return {
         userid: id,
         nickname: u?.nickname || `用户#${id}`,
         email: u?.email,
-        avatar: u?.userimg,
+        avatar: normalizeAvatarUrl(u?.userimg),
       }
     })
+    seedUserProfiles(picked)
+    return picked
   } catch {
     return null
   }
@@ -274,6 +410,28 @@ export async function openUserCardSafe(userid: number): Promise<void> {
   }
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+/**
+ * 将纯文本按行转换为安全 HTML 段落（每行包 `<p>...</p>`，空行转 `<p><br></p>`），
+ * 适配 DooTask `addTask` 富文本内容并防 XSS。
+ */
+export function plainTextToTaskHtml(text: string): string {
+  const normalized = text.replace(/\r\n?/g, '\n').trim()
+  if (!normalized) return ''
+  return normalized
+    .split('\n')
+    .map((line) => (line.trim() ? `<p>${escapeHtml(line)}</p>` : '<p><br></p>'))
+    .join('')
+}
+
 export async function openDooTaskAddTask(params: {
   name: string
   content: string
@@ -284,7 +442,7 @@ export async function openDooTaskAddTask(params: {
   try {
     await tools.addTask({
       name: params.name,
-      content: params.content,
+      content: plainTextToTaskHtml(params.content),
       ...(params.projectId && params.projectId > 0
         ? { projectId: params.projectId }
         : {}),

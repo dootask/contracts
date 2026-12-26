@@ -7,9 +7,14 @@ import {
   uploadContractFile,
 } from '@/lib/api'
 import { AppSelect } from '@/components/AppSelect'
+import { UserAvatar } from '@/components/ContractBadges'
 import { useBackLayer } from '@/lib/back-intercept'
 import { todayIsoDate } from '@/lib/domain'
-import { pickDooTaskUsers, showToast } from '@/lib/dootask'
+import {
+  fetchUserProfilesSafe,
+  pickDooTaskUsers,
+  showToast,
+} from '@/lib/dootask'
 import { useLocale } from '@/lib/i18n'
 import { useAnimatedPresence } from '@/lib/use-animated-presence'
 import type {
@@ -124,13 +129,20 @@ export function ContractFormModal({
 
   useEffect(() => {
     if (!open) return
-    void fetchDooTaskProjects()
-      .then((res) => setProjects(res.items ?? []))
-      .catch(() => setProjects([]))
+    let cancelled = false
 
+    void fetchDooTaskProjects()
+      .then((res) => {
+        if (!cancelled) setProjects(res.items ?? [])
+      })
+      .catch(() => {
+        if (!cancelled) setProjects([])
+      })
+
+    let nextForm: DraftState
     if (contract) {
       setDraftRestored(false)
-      setForm({
+      nextForm = {
         contractNo: contract.contractNo,
         title: contract.title,
         direction: contract.direction,
@@ -156,26 +168,75 @@ export function ContractFormModal({
         projectName: contract.projectName ?? '',
         notes: contract.notes ?? '',
         attachments: contract.attachments ?? [],
-      })
+      }
     } else {
+      let restored: DraftState | null = null
       try {
         const raw = localStorage.getItem(draftKey)
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<DraftState>
           if (parsed.title || parsed.counterpartyName) {
-            setForm({
+            restored = {
               ...emptyDraft(currentUser, defaultRemindDays),
               ...parsed,
-            })
-            setDraftRestored(true)
-            return
+            }
           }
         }
       } catch {
         // ignore
       }
-      setDraftRestored(false)
-      setForm(emptyDraft(currentUser, defaultRemindDays))
+      if (restored) {
+        setDraftRestored(true)
+        nextForm = restored
+      } else {
+        setDraftRestored(false)
+        nextForm = emptyDraft(currentUser, defaultRemindDays)
+      }
+    }
+    setForm(nextForm)
+
+    // 通过 fetchUsers 补全已选负责人与抄送人的真实头像（userimg）
+    const idsToHydrate: Array<number> = []
+    if (nextForm.owner && nextForm.owner.userid > 0 && !nextForm.owner.avatar) {
+      idsToHydrate.push(nextForm.owner.userid)
+    }
+    for (const u of nextForm.ccUsers) {
+      if (u.userid > 0 && !u.avatar) idsToHydrate.push(u.userid)
+    }
+    if (idsToHydrate.length > 0) {
+      void fetchUserProfilesSafe(idsToHydrate).then((map) => {
+        if (cancelled) return
+        setForm((prev) => {
+          const ownerHit = prev.owner ? map[prev.owner.userid] : undefined
+          const nextOwner =
+            prev.owner && ownerHit?.avatar && !prev.owner.avatar
+              ? {
+                  ...prev.owner,
+                  avatar: ownerHit.avatar,
+                  nickname: prev.owner.nickname || ownerHit.nickname,
+                }
+              : prev.owner
+          let ccChanged = false
+          const nextCc = prev.ccUsers.map((u) => {
+            const hit = map[u.userid]
+            if (hit?.avatar && !u.avatar) {
+              ccChanged = true
+              return {
+                ...u,
+                avatar: hit.avatar,
+                nickname: u.nickname || hit.nickname,
+              }
+            }
+            return u
+          })
+          if (nextOwner === prev.owner && !ccChanged) return prev
+          return { ...prev, owner: nextOwner, ccUsers: nextCc }
+        })
+      })
+    }
+
+    return () => {
+      cancelled = true
     }
   }, [open, contract, currentUser, defaultRemindDays, draftKey])
 
@@ -531,7 +592,7 @@ export function ContractFormModal({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldSignDate')}
                 </label>
@@ -542,7 +603,7 @@ export function ContractFormModal({
                   onChange={(e) => patchForm('signDate', e.target.value)}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldStartDate')}
                 </label>
@@ -553,7 +614,7 @@ export function ContractFormModal({
                   onChange={(e) => patchForm('startDate', e.target.value)}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldEndDate')}
                 </label>
@@ -567,7 +628,7 @@ export function ContractFormModal({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-xl bg-[var(--block-2)] px-3.5 py-2.5">
+              <div className="flex min-w-0 items-center justify-between rounded-xl bg-[var(--block-2)] px-3.5 py-2.5">
                 <span className="text-xs font-medium text-[var(--text)]">
                   {t('fieldAutoRenew')}
                 </span>
@@ -579,7 +640,7 @@ export function ContractFormModal({
                   className="ct-switch"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldRemindDays')}
                 </label>
@@ -597,37 +658,97 @@ export function ContractFormModal({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldOwner')}
                 </label>
                 <button
                   type="button"
                   onClick={handlePickOwner}
-                  className="flex w-full items-center justify-between rounded-lg bg-[var(--fill)] px-3 py-2 text-xs text-[var(--text)] ct-hover-fill"
+                  className="flex min-h-10 md:min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded-[10px] md:rounded-lg border-[1.5px] border-transparent bg-[var(--fill)] px-3 py-1 text-left text-[15px] md:text-[13px] text-[var(--text)] transition-colors hover:border-[var(--input-border-hover)] ct-hover-fill"
                 >
-                  <span className="truncate">
-                    {form.owner?.nickname || t('pickUser')}
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    {form.owner ? (
+                      <>
+                        <UserAvatar
+                          userid={form.owner.userid}
+                          name={form.owner.nickname}
+                          avatar={form.owner.avatar}
+                          size="md"
+                        />
+                        <span className="truncate">{form.owner.nickname}</span>
+                      </>
+                    ) : (
+                      <span className="truncate text-[var(--text-3)]">
+                        {t('pickUser')}
+                      </span>
+                    )}
                   </span>
-                  <Users className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" />
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-[var(--text-3)]">
+                    <Users className="h-3.5 w-3.5 shrink-0" />
+                  </span>
                 </button>
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('fieldCcUsers')}
                 </label>
-                <button
-                  type="button"
-                  onClick={handlePickCc}
-                  className="flex w-full items-center justify-between rounded-lg bg-[var(--fill)] px-3 py-2 text-xs text-[var(--text)] ct-hover-fill"
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => void handlePickCc()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      void handlePickCc()
+                    }
+                  }}
+                  className="flex min-h-10 md:min-h-8 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-[10px] md:rounded-lg border-[1.5px] border-transparent bg-[var(--fill)] px-3 py-1 text-left text-[15px] md:text-[13px] text-[var(--text)] transition-colors hover:border-[var(--input-border-hover)] ct-hover-fill"
                 >
-                  <span className="truncate">
-                    {form.ccUsers.length > 0
-                      ? form.ccUsers.map((u) => u.nickname).join('、')
-                      : t('pickUser')}
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                    {form.ccUsers.length > 0 ? (
+                      form.ccUsers.map((u) => (
+                        <span
+                          key={u.userid}
+                          className="inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--block)] py-0.5 pl-0.5 pr-1.5 text-xs text-[var(--text)] shadow-[0_0_0_1px_var(--separator)]"
+                        >
+                          <UserAvatar
+                            userid={u.userid}
+                            name={u.nickname}
+                            avatar={u.avatar}
+                            size="sm"
+                          />
+                          <span className="max-w-[110px] truncate">
+                            {u.nickname}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={t('delete')}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              patchForm(
+                                'ccUsers',
+                                form.ccUsers.filter(
+                                  (item) => item.userid !== u.userid,
+                                ),
+                              )
+                            }}
+                            className="inline-flex shrink-0 text-[var(--text-3)] hover:text-[var(--danger-text)]"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))
+                    ) : (
+                      <span className="truncate text-[var(--text-3)]">
+                        {t('pickUser')}
+                      </span>
+                    )}
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-[var(--text-3)]">
+                    <Users className="h-3.5 w-3.5 shrink-0" />
                   </span>
-                  <Users className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" />
-                </button>
+                </div>
               </div>
             </div>
 
@@ -694,8 +815,8 @@ export function ContractFormModal({
                     </button>
                   </div>
                 ))}
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--fill-button)] px-3 py-1.5 text-xs font-medium text-[var(--text)] ct-hover-fill">
-                  <Upload className="h-3.5 w-3.5" />
+                <label className="inline-flex h-9 md:h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] ct-hover-fill">
+                  <Upload className="h-3.5 w-3.5 shrink-0" />
                   <span>{uploading ? t('uploading') : t('uploadFile')}</span>
                   <input
                     type="file"
@@ -713,14 +834,14 @@ export function ContractFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg bg-[var(--fill-button)] px-4 py-2 text-xs font-medium text-[var(--text)] ct-hover-fill"
+              className="inline-flex h-10 md:h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[10px] md:rounded-lg bg-[var(--fill-button)] px-4 text-sm md:text-[13px] font-medium text-[var(--text)] ct-hover-fill"
             >
               {t('cancel')}
             </button>
             <button
               type="submit"
               disabled={saving || uploading}
-              className="rounded-lg bg-[var(--brand)] px-4 py-2 text-xs font-medium text-white ct-hover-primary disabled:opacity-60"
+              className="inline-flex h-10 md:h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[10px] md:rounded-lg bg-[var(--brand)] px-4 text-sm md:text-[13px] font-medium text-white ct-hover-primary disabled:opacity-60"
             >
               {saving ? t('saving') : t('submit')}
             </button>

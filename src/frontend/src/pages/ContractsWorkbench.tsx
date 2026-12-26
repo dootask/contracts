@@ -26,7 +26,12 @@ import { SettingsView } from '@/components/SettingsView'
 import { createExportApi, fetchContracts, fetchMe } from '@/lib/api'
 import { formatMoney, todayIsoDate } from '@/lib/domain'
 import { buildContractsXlsxBase64 } from '@/lib/export'
-import { downloadDooTaskFile, showToast, useDooTask } from '@/lib/dootask'
+import {
+  downloadDooTaskFile,
+  seedUserProfiles,
+  showToast,
+  useDooTask,
+} from '@/lib/dootask'
 import { useLocale } from '@/lib/i18n'
 import type {
   Contract,
@@ -110,7 +115,12 @@ export function ContractsWorkbench() {
     let cancelled = false
     void fetchMe()
       .then((res) => {
-        if (!cancelled) setMe(res)
+        if (!cancelled) {
+          setMe(res)
+          if (res.user?.userid > 0) {
+            seedUserProfiles([res.user])
+          }
+        }
       })
       .catch(() => {})
     return () => {
@@ -427,10 +437,10 @@ export function ContractsWorkbench() {
               </button>
             </div>
 
-            {/* 筛选条：桌面一行，窄屏搜索 + 筛选按钮 */}
-            <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+            {/* 筛选条：桌面一行等高 h-8；移动端搜索占满整行 w-full，筛选与导出按钮折行等高 h-9 */}
+            <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
               {/* 桌面端方向 + 状态 */}
-              <div className="hidden flex-wrap items-center gap-1.5 md:flex">
+              <div className="hidden flex-wrap items-center gap-2 md:flex">
                 {directions.map((dir) => {
                   const active = direction === dir
                   return (
@@ -438,7 +448,7 @@ export function ContractsWorkbench() {
                       key={dir}
                       type="button"
                       onClick={() => setDirection(dir)}
-                      className={`inline-flex h-7 items-center rounded-full px-3 text-xs font-medium transition ${
+                      className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-medium transition ${
                         active
                           ? 'bg-[var(--brand)] text-white'
                           : 'bg-[var(--block)] text-[var(--text-2)] ct-hover-block'
@@ -462,50 +472,60 @@ export function ContractsWorkbench() {
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="rounded-full px-2.5 py-1 text-xs text-[var(--text-3)] hover:text-[var(--text)]"
+                    className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-xs text-[var(--text-3)] hover:text-[var(--text)]"
                   >
                     {t('resetFilter')}
                   </button>
                 )}
               </div>
 
-              {/* 搜索 + 移动端筛选按钮 + 导出 */}
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 md:w-64 md:flex-none">
+              {/* 搜索 + 移动端操作行 */}
+              <div className="flex flex-col gap-2 md:flex-row md:items-center">
+                <div className="relative w-full md:w-64">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-3)]" />
                   <input
-                    className="ct-input with-icon md:!rounded-full"
+                    className="ct-input with-icon !h-9 md:!h-8 md:!rounded-full"
                     value={keyword}
                     onChange={(e) => setKeyword(e.target.value)}
                     placeholder={t('searchPlaceholder')}
                   />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setMobileFilterOpen((v) => !v)}
-                  className="inline-flex h-10 shrink-0 items-center gap-1 rounded-[10px] bg-[var(--block)] px-3 text-xs font-medium text-[var(--text)] md:hidden"
-                >
-                  <Filter className="h-3.5 w-3.5" />
-                  <span>{t('filterBtn')}</span>
-                  {activeFilterCount > 0 && (
-                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] text-white">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMobileFilterOpen((v) => !v)}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--block)] px-3.5 text-xs font-medium text-[var(--text)] md:hidden"
+                  >
+                    <Filter className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t('filterBtn')}</span>
+                    {activeFilterCount > 0 && (
+                      <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] text-white">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={exporting}
-                  onClick={() => void handleExportXlsx()}
-                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-[var(--block)] px-3 text-xs font-medium text-[var(--text)] ct-hover-block disabled:opacity-60 md:h-8 md:rounded-full"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">
-                    {exporting ? t('exporting') : t('exportCsv')}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => void handleExportXlsx()}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--block)] px-3.5 text-xs font-medium text-[var(--text)] ct-hover-block disabled:opacity-60 md:h-8 md:px-3"
+                  >
+                    <Download className="h-3.5 w-3.5 shrink-0" />
+                    <span>{exporting ? t('exporting') : t('exportCsv')}</span>
+                  </button>
+
+                  {(activeFilterCount > 0 || keyword.trim()) && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-xs text-[var(--text-3)] hover:text-[var(--text)] md:hidden"
+                    >
+                      {t('resetFilter')}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -535,7 +555,7 @@ export function ContractsWorkbench() {
                     </button>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {directions.map((dir) => (
                     <button
                       key={dir}
@@ -544,7 +564,7 @@ export function ContractsWorkbench() {
                         setDirection(dir)
                         setMobileFilterOpen(false)
                       }}
-                      className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      className={`inline-flex h-9 items-center whitespace-nowrap rounded-full px-3.5 text-xs font-medium ${
                         direction === dir
                           ? 'bg-[var(--brand)] text-white'
                           : 'bg-[var(--fill)] text-[var(--text-2)]'

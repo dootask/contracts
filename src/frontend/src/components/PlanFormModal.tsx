@@ -220,7 +220,7 @@ export function PlanFormModal({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('plannedAmount')} *
                 </label>
@@ -234,7 +234,7 @@ export function PlanFormModal({
                   required
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('plannedDate')} *
                 </label>
@@ -272,7 +272,7 @@ export function PlanFormModal({
 
                 {status === 'paid' && (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
+                    <div className="min-w-0">
                       <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                         {t('actualAmount')}
                       </label>
@@ -285,7 +285,7 @@ export function PlanFormModal({
                         onChange={(e) => setActualAmount(e.target.value)}
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                         {t('actualDate')}
                       </label>
@@ -302,7 +302,7 @@ export function PlanFormModal({
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('invoiceStatus')}
                 </label>
@@ -320,7 +320,7 @@ export function PlanFormModal({
                   ]}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-medium text-[var(--text-2)]">
                   {t('invoiceNo')}
                 </label>
@@ -361,8 +361,8 @@ export function PlanFormModal({
                       </button>
                     </div>
                   ))}
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--fill-button)] px-3 py-1.5 text-xs font-medium text-[var(--text)] ct-hover-fill">
-                    <Upload className="h-3.5 w-3.5" />
+                  <label className="inline-flex h-9 md:h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] ct-hover-fill">
+                    <Upload className="h-3.5 w-3.5 shrink-0" />
                     <span>{uploading ? t('uploading') : t('uploadFile')}</span>
                     <input
                       type="file"
@@ -393,14 +393,14 @@ export function PlanFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg bg-[var(--fill-button)] px-4 py-2 text-xs font-medium text-[var(--text)] ct-hover-fill"
+              className="inline-flex h-10 md:h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[10px] md:rounded-lg bg-[var(--fill-button)] px-4 text-sm md:text-[13px] font-medium text-[var(--text)] ct-hover-fill"
             >
               {t('cancel')}
             </button>
             <button
               type="submit"
               disabled={saving || uploading}
-              className="rounded-lg bg-[var(--brand)] px-4 py-2 text-xs font-medium text-white ct-hover-primary disabled:opacity-60"
+              className="inline-flex h-10 md:h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[10px] md:rounded-lg bg-[var(--brand)] px-4 text-sm md:text-[13px] font-medium text-white ct-hover-primary disabled:opacity-60"
             >
               {saving ? t('saving') : t('save')}
             </button>

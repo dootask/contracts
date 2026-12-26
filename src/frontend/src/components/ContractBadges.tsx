@@ -1,4 +1,11 @@
-import { openUserCardSafe } from '@/lib/dootask'
+import { useEffect, useState } from 'react'
+import {
+  getCachedUserProfile,
+  normalizeAvatarUrl,
+  openUserCardSafe,
+  requestUserProfileAvatar,
+  subscribeUserProfiles,
+} from '@/lib/dootask'
 import { useLocale } from '@/lib/i18n'
 import type {
   Contract,
@@ -6,6 +13,83 @@ import type {
   InvoiceStatus,
   PaymentPlanEffectiveStatus,
 } from '@/lib/types'
+
+const AVATAR_PALETTE = [
+  '#4caf50',
+  '#3b82f6',
+  '#f59e0b',
+  '#8b5cf6',
+  '#ec4899',
+  '#06b6d4',
+  '#ef4444',
+  '#14b8a6',
+] as const
+
+function avatarFallbackColor(userid: number, name: string): string {
+  let seed = Math.abs(Number(userid) || 0)
+  if (!seed && name) {
+    for (let i = 0; i < name.length; i += 1) {
+      seed = (seed * 31 + name.charCodeAt(i)) >>> 0
+    }
+  }
+  return AVATAR_PALETTE[seed % AVATAR_PALETTE.length]
+}
+
+export function UserAvatar({
+  userid,
+  name,
+  avatar,
+  size = 'sm',
+}: {
+  userid: number
+  name: string
+  avatar?: string
+  size?: 'sm' | 'md'
+}) {
+  const directAvatar = normalizeAvatarUrl(avatar)
+  const [cachedAvatar, setCachedAvatar] = useState<string>(
+    () => directAvatar || getCachedUserProfile(userid)?.avatar || '',
+  )
+  const [imgFailed, setImgFailed] = useState(false)
+
+  useEffect(() => {
+    const resolved = directAvatar || getCachedUserProfile(userid)?.avatar || ''
+    setCachedAvatar(resolved)
+    setImgFailed(false)
+    if (!resolved && userid > 0) {
+      requestUserProfileAvatar(userid)
+    }
+    return subscribeUserProfiles(() => {
+      const next = directAvatar || getCachedUserProfile(userid)?.avatar || ''
+      setCachedAvatar((prev) => (prev === next ? prev : next))
+    })
+  }, [userid, directAvatar])
+
+  const finalAvatar = directAvatar || cachedAvatar
+  const initial = (name.trim() || `#${userid}` || '?').slice(0, 1).toUpperCase()
+  const sizeClass =
+    size === 'md' ? 'h-5 w-5 text-[11px]' : 'h-4 w-4 text-[10px]'
+
+  if (finalAvatar && !imgFailed) {
+    return (
+      <img
+        src={finalAvatar}
+        alt={name || `#${userid}`}
+        onError={() => setImgFailed(true)}
+        className={`${sizeClass} shrink-0 rounded-full object-cover`}
+      />
+    )
+  }
+
+  return (
+    <span
+      className={`${sizeClass} inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white select-none`}
+      style={{ backgroundColor: avatarFallbackColor(userid, name) }}
+    >
+      {initial}
+    </span>
+  )
+}
 
 export function DirectionBadge({ direction }: { direction: ContractDirection }) {
   const { t } = useLocale()
@@ -132,7 +216,6 @@ export function UserChip({
   name: string
   avatar?: string
 }) {
-  const initial = (name || '?').slice(0, 1).toUpperCase()
   return (
     <button
       type="button"
@@ -140,19 +223,9 @@ export function UserChip({
         e.stopPropagation()
         void openUserCardSafe(userid)
       }}
-      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fill)] px-2 py-0.5 text-xs text-[var(--text)] transition ct-hover-fill max-w-full"
+      className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[var(--fill)] py-0.5 pl-1 pr-2 text-xs text-[var(--text)] transition ct-hover-fill"
     >
-      {avatar ? (
-        <img
-          src={avatar}
-          alt={name}
-          className="h-4 w-4 rounded-full object-cover shrink-0"
-        />
-      ) : (
-        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[10px] font-semibold text-[var(--primary-text)]">
-          {initial}
-        </span>
-      )}
+      <UserAvatar userid={userid} name={name} avatar={avatar} size="sm" />
       <span className="truncate">{name || `#${userid}`}</span>
     </button>
   )
