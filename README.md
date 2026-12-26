@@ -1,12 +1,38 @@
 # Contracts & Billing
 
-Enterprise contract ledger, payment/receivable milestone tracking, and automated renewal & overdue bot alerts for DooTask.
+Manage sales and vendor contracts in one ledger, tracking installment milestones, invoices, renewals, and overdue payments.
 
-## Highlights
+<!-- github-only-start -->
+![Contracts & Billing Preview](docs/preview.png)
+<!-- github-only-end -->
 
-- **Dual-Direction Ledger**: Manage Receivable (sales/service), Payable (cloud/lease/procurement), and Framework/NDA contracts in one place.
-- **Interactive KPI Overview**: Real-time summary cards for Total Receivable, Collected vs Pending, Overdue Milestones, and Expiring in 30 Days — click any card to filter immediately.
-- **Milestone Payment Schedules**: Track multi-stage payment plans, invoice status, actual payment dates/amounts, and voucher attachments with automatic contract fulfillment progress recalculation.
-- **DooTask Project & Task Integration**: Link contracts to DooTask projects and launch pre-filled "Collection Follow-up" or "Contract Renewal" tasks in one click.
-- **Automated Bot Alerts & Menu Badge**: Scheduled scans send Markdown alert cards with deep links to owners & CC recipients (30/15/7-day expiry tiers & overdue reminders) and keep app menu badges updated.
-- **CSV Export & Mobile Ready**: Responsive table on desktop, block cards on mobile (`< 768px`), native theme & language alignment, and authenticated file downloads.
+## Key Features
+
+- **Receivable & Payable Ledgers**: Track customer revenue and vendor spend separately with live balance summaries.
+- **Milestones & Invoice Tracking**: Break contracts into scheduled installments and record invoices and payments.
+- **Renewal & Overdue Alerts**: Receive automated bot notifications before contracts expire or payments fall overdue.
+- **DooTask Project & Task Links**: Link contracts to projects and launch collection or renewal tasks in one click.
+- **Excel Ledger Export**: Export structured contract lists and installment schedules for finance reconciliation.
+
+## Ideal For
+
+- Sales & Commercial: client contract tracking, collections, and renewals
+- Procurement: vendor agreements and staged payout verification
+- Finance & Legal: centralized contract registry and invoice reconciliation
+
+## Quick Start
+
+1. Click New Contract to enter counterparty details, total value, dates, and type.
+2. Add installment milestones and log invoices or payments as they occur.
+3. Monitor expiring renewals and overdue milestones from the dashboard and launch follow-up tasks.
+
+<!-- github-only-start -->
+---
+
+## About DooTask
+
+This plugin is built for **[DooTask](https://github.com/kuaifan/dootask)**, an open-source project collaboration and team messaging platform. Install it with one click from the DooTask App Store.
+
+- Main Repository: [https://github.com/kuaifan/dootask](https://github.com/kuaifan/dootask)
+- Website: [https://www.dootask.com](https://www.dootask.com)
+<!-- github-only-end -->
