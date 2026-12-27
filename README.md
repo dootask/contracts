@@ -1,6 +1,6 @@
 # Contracts & Billing
 
-Manage sales and vendor contracts in one ledger, tracking installment milestones, invoices, renewals, and overdue payments.
+When contracts sit scattered across chat threads and personal folders, installment invoices and renewal windows slip through the cracks. Keep sales receivables, vendor payables, and framework agreements in one organized ledger—reconcile every installment and invoice, and get tiered alerts before anything expires or goes overdue.
 
 <!-- github-only-start -->
 <picture>
@@ -11,23 +11,23 @@ Manage sales and vendor contracts in one ledger, tracking installment milestones
 
 ## Key Features
 
-- **Receivable & Payable Ledgers**: Track customer revenue and vendor spend separately with live balance summaries.
-- **Milestones & Invoice Tracking**: Break contracts into scheduled installments and record invoices and payments.
-- **Renewal & Overdue Alerts**: Receive automated bot notifications before contracts expire or payments fall overdue.
-- **DooTask Project & Task Links**: Link contracts to projects and launch collection or renewal tasks in one click.
-- **Excel Ledger Export**: Export structured contract lists and installment schedules for finance reconciliation.
+- **Separate Ledgers With Role-Based Privacy**: Track sales receivables, vendor payables, and zero-amount framework or NDA agreements cleanly, with auto-numbered contract IDs and scan attachments (PDF, images, or documents). Regular members only see contracts they own, created, or are copied on, while contract admins view the full company ledger and financial totals.
+- **Interactive Summary Cards**: Check total contract value, collected vs. pending balances, overdue counts and amounts, and contracts expiring within 30 days at a glance—click any card to filter the ledger immediately.
+- **Installment Plans & Invoice Reconciliation**: Break each contract into scheduled payment milestones. Finance teams review all upcoming and overdue milestones under **Payment Plans**, record actual receipts or payouts with invoice status and remittance slips, and watch fulfillment progress recalculate automatically.
+- **Tiered Renewal & Overdue Alerts (No Spam)**: Built-in deduplication sends bot reminder cards with deep links at 30, 15, and 7 days before expiry (plus expiry day), and on days 1, 7, and 30 past due—keeping menu badge counts accurate without flooding chats every day.
+- **One-Click Renewal, Project Links & Excel Export**: Tie contracts to DooTask delivery projects, click **Renew** to clone key terms and roll dates forward for a new term, launch pre-filled collection or renewal tasks in one click, and export a two-sheet Excel workbook for finance reconciliation.
 
 ## Ideal For
 
-- Sales & Commercial: client contract tracking, collections, and renewals
-- Procurement: vendor agreements and staged payout verification
-- Finance & Legal: centralized contract registry and invoice reconciliation
+- Sales & Commercial: client contract archiving, staged collections, and annual renewals
+- Procurement: vendor framework agreements and milestone payout verification
+- Finance & Legal: company-wide contract tracking and invoice-to-payment reconciliation
 
 ## Quick Start
 
-1. Click New Contract to enter counterparty details, total value, dates, and type.
-2. Add installment milestones and log invoices or payments as they occur.
-3. Monitor expiring renewals and overdue milestones from the dashboard and launch follow-up tasks.
+1. Open **Contracts** from the DooTask App Center, click **New Contract** to enter the counterparty, total value, dates, and type (receivable, payable, or agreement), and optionally link a DooTask project or upload signed scans.
+2. Open the contract drawer to add installment milestones; as invoices and payments arrive, record them from **Payment Plans** with invoice status and receipts.
+3. Review default reminder windows under **Alerts & Settings** (use **Send Test Alert** to verify delivery), and act on expiring or overdue items directly from the summary cards with one-click renewals or follow-up tasks.
 
 <!-- github-only-start -->
 ---
