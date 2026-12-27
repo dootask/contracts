@@ -3,7 +3,10 @@
 Manage sales and vendor contracts in one ledger, tracking installment milestones, invoices, renewals, and overdue payments.
 
 <!-- github-only-start -->
-![Contracts & Billing Preview](docs/preview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview_dark.png">
+  <img alt="Contracts & Billing Preview" src="docs/preview.png">
+</picture>
 <!-- github-only-end -->
 
 ## Key Features

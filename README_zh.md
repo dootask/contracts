@@ -3,7 +3,10 @@
 集中管理销售收款合同与采购付款合同，清晰追踪每一笔分期回款、开票进度与到期续签节点，降低履约遗漏风险。
 
 <!-- github-only-start -->
-![合同台账与回款续签界面预览](docs/preview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview_dark.png">
+  <img alt="合同台账与回款续签界面预览" src="docs/preview.png">
+</picture>
 <!-- github-only-end -->
 
 ## 核心功能
