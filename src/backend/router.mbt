@@ -1003,9 +1003,9 @@ pub async fn AppState::handle_request(
       res["sent"] = Json::boolean(sent)
       res["message"] = Json::string(
         if sent {
-          "测试预警已通过机器人发送到您的 DooTask 私聊"
+          "测试预警已通过机器人发送到您的私聊"
         } else {
-          "未能发送机器人消息（请确认在 DooTask 宿主页打开并已授权机器人权限）"
+          "未能发送机器人消息（请确认在工作台内打开并已授权机器人权限）"
         },
       )
       @plugin_kit.send_json(conn, 200, Json::object(res))
